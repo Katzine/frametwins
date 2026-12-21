@@ -1,0 +1,39 @@
+name: Report a bug
+description: Something went wrong in a scan, comparison or file action.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing reports first. Share what you personally observed.
+        This report will be public. Remove private filenames, folder paths, usernames, thumbnails and links to personal videos.
+        For a deletion problem, describe what already happened. Do not repeat it on files you care about.
+  - type: input
+    id: version
+    attributes:
+      label: Duplicate version and Windows version
+      description: Look under Video finder in the sidebar for the app version.
+      placeholder: "1.50 on Windows 11 x64"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Include the relevant buttons and settings. For matching problems, share the approximate durations and where the shared scene starts.
+      placeholder: "I scanned two folders with Include subfolders on…"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include relevant error text or scan notes after removing personal details.
+    validations:
+      required: true
+  - type: checkboxes
+    id: reviewed
+    attributes:
+      label: Before submitting
+      options:
+        - label: I observed this behavior myself and checked the report for private information.
+          required: true

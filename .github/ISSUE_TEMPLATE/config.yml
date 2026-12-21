@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/Katzine/duplicate-video-finder/discussions/categories/q-a
+    about: Get help with setup, scan results or choosing a copy.
+  - name: Suggest an improvement
+    url: https://github.com/Katzine/duplicate-video-finder/discussions/categories/ideas
+    about: Describe a problem you would like Duplicate to solve.

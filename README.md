@@ -56,8 +56,14 @@ The script uses the Windows .NET Framework C# compiler and writes `build\Duplica
 - To reuse the release matcher, pass `-VerifiedMatcher` with the path to the extracted `Duplicate.Match.dll`. The script verifies that DLL and the two Rust source files.
 - [BuildMetadataReader.ps1](Source/BuildMetadataReader.ps1) detects Visual C++ build tools and a Windows SDK for the SIMD helper. The metadata helper also requires FFmpeg development headers under `%ProgramFiles%\FFmpeg\include`. Without it the app can use ffprobe directly.
 
+## Help and feedback
+
+- [Ask a question](https://github.com/Katzine/duplicate-video-finder/discussions/categories/q-a) or [share an idea](https://github.com/Katzine/duplicate-video-finder/discussions/categories/ideas) in Discussions.
+- [Report a bug](https://github.com/Katzine/duplicate-video-finder/issues/new/choose) with your version, the steps you took and what happened. Remove private paths and personal details first.
+
+Pull requests are closed. Please share your experience with the app through Issues or Discussions.
+
 ## License
 
 Copyright © 2026 Katzine. The application, source and project page are available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). FFmpeg is distributed separately under its own terms.
 
-This repository publishes source and releases. It does not accept pull requests, issues or discussions.
