@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
-namespace Duplicate
+namespace FrameTwins
 {
     public sealed class EmptyFolderItem
     {
@@ -188,7 +188,7 @@ namespace Duplicate
             finally { while (stack.Count > 0) stack.Pop().Dispose(); }
         }
 
-        public static EmptyFolderRemoval Remove(EmptyFolderScan scan, IEnumerable<EmptyFolderItem> selected, CancellationToken cancel)
+        public static EmptyFolderRemoval Remove(EmptyFolderScan scan, IEnumerable<EmptyFolderItem> selected, CancellationToken cancel, bool recycle = false)
         {
             if (scan == null || selected == null) throw new ArgumentNullException(scan == null ? "scan" : "selected");
             cancel.ThrowIfCancellationRequested();
@@ -210,8 +210,17 @@ namespace Duplicate
                     {
                         if (FolderHandles.Entries(chain.Handle).Any())
                             throw new IOException("The folder still contains files or folders.");
-                        // Windows checks emptiness again atomically on this same directory handle.
-                        FolderHandles.RemoveEmpty(chain.Handle);
+                        if (recycle)
+                        {
+                            // Pin ancestors while the shell works. Recheck the directory at the
+                            // last possible moment, before releasing the lock for the move.
+                            RecycleBin.Move(item.Path, delegate {
+                                if (FolderHandles.Entries(chain.Handle).Any())
+                                    throw new IOException("The folder now contains files or folders.");
+                                chain.Handle.Dispose();
+                            });
+                        }
+                        else FolderHandles.RemoveEmpty(chain.Handle);
                     }
                     result.Removed.Add(item.Path);
                 }

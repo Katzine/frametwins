@@ -8,13 +8,13 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal sealed class EmptyFoldersDialog
     {
         private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
         private readonly string[] roots;
-        private readonly bool recursive, confirmDeletions;
+        private readonly bool recursive, confirmDeletions, recycle;
         private readonly HashSet<string> recent;
         private readonly Window window;
         private readonly ListBox list;
@@ -62,18 +62,19 @@ namespace Duplicate
         }
 
         internal static List<string> Show(Window owner, IEnumerable<string> roots, bool recursive,
-            IEnumerable<string> emptiedByLastDeletion = null, bool confirmDeletions = true)
+            IEnumerable<string> emptiedByLastDeletion, bool confirmDeletions, bool recycle)
         {
-            var review = new EmptyFoldersDialog(owner, roots, recursive, emptiedByLastDeletion, confirmDeletions);
+            var review = new EmptyFoldersDialog(owner, roots, recursive, emptiedByLastDeletion, confirmDeletions, recycle);
             review.window.ShowDialog();
             return review.removedPaths;
         }
 
-        private EmptyFoldersDialog(Window owner, IEnumerable<string> roots, bool recursive, IEnumerable<string> lastDeletion, bool confirmDeletions)
+        private EmptyFoldersDialog(Window owner, IEnumerable<string> roots, bool recursive, IEnumerable<string> lastDeletion, bool confirmDeletions, bool recycle)
         {
             this.roots = roots.ToArray();
             this.recursive = recursive;
             this.confirmDeletions = confirmDeletions;
+            this.recycle = recycle;
             recent = new HashSet<string>(lastDeletion ?? Enumerable.Empty<string>(), Paths);
             window = (Window)MainWindowController.LoadView("EmptyFoldersDialog.xaml");
             window.Owner = owner;
@@ -88,8 +89,8 @@ namespace Duplicate
             notes = (Button)window.FindName("FolderScanNotes");
             remove = (Button)window.FindName("RemoveEmptyFolders");
             MainWindowController.PreventRepeatedDelete(remove);
-            remove.ToolTip = confirmDeletions ? "Review and permanently remove the selected empty folders." :
-                "Permanently remove the selected empty folders in one click.";
+            remove.ToolTip = (recycle ? "Move selected empty folders to the Recycle Bin" : "Permanently delete selected empty folders") +
+                (confirmDeletions ? " after confirmation." : " in one click.");
             selectAll.Click += delegate
             {
                 bool next = rows.Any(r => r.CanRemove && !r.Selected);
@@ -150,7 +151,7 @@ namespace Duplicate
             selectAll.Content = selected > 0 && eligible == selected ? "Clear selection" : "Select all";
             selectAll.ToolTip = selected > 0 && eligible == selected ? "Clear the folder selection" : "Select all removable folders";
             remove.IsEnabled = operation == null && selected > 0;
-            remove.Content = (selected > 0 ? "Remove " + Count(selected, "folder") : "Remove selected") +
+            remove.Content = (recycle ? "Recycle " : "Delete ") + (selected > 0 ? Count(selected, "folder") : "selected") +
                 (confirmDeletions ? "…" : " now");
         }
 
@@ -235,9 +236,10 @@ namespace Duplicate
             if (selected.Count == 0) return;
             if (confirmDeletions)
             {
-                string question = "Permanently remove " + Count(selected.Count, "empty folder") + "?\n\n" +
+                string question = String.Format(recycle ? "Move {0} to the Recycle Bin?" : "Permanently delete {0}?",
+                    Count(selected.Count, "empty folder")) + "\n\n" +
                     String.Join("\n", selected.Select(f => f.Path));
-                if (!ThemeDialogs.ConfirmRemoveFolders(window, question)) return;
+                if (!ThemeDialogs.ConfirmRemoveFolders(window, question, recycle)) return;
             }
             var source = new CancellationTokenSource();
             operation = source;
@@ -246,15 +248,17 @@ namespace Duplicate
             UpdateSelection();
             rescan.Content = "Stop";
             rescan.IsEnabled = true;
-            status.Text = "Removing selected empty folders…";
+            status.Text = recycle ? "Moving selected folders to the Recycle Bin…" : "Permanently deleting empty folders…";
             string outcome;
             var removalNotes = new List<string>();
             try
             {
-                var result = await Task.Run(() => EmptyFolders.Remove(snapshot, selected, source.Token));
+                var result = await Task.Run(() => EmptyFolders.Remove(snapshot, selected, source.Token, recycle));
                 removedPaths.AddRange(result.Removed);
                 recent.ExceptWith(result.Removed);
-                outcome = "Removed " + Count(result.Removed.Count, "folder") + (result.Cancelled ? " before stopping." : ".");
+                outcome = (recycle ? "Recycled " : "Deleted ") + Count(result.Removed.Count, "folder") +
+                    (result.Cancelled ? " before stopping." : ".");
+                if (result.Warnings.Count > 0) outcome += " Check Notes for skipped folders.";
                 removalNotes.AddRange(result.Warnings);
             }
             catch (OperationCanceledException) { outcome = "Folder removal canceled."; }

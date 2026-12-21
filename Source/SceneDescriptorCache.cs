@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static partial class SceneVariantMatcher
     {

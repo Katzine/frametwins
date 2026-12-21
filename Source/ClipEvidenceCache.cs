@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static partial class PartialMatcher
     {
@@ -22,7 +22,7 @@ namespace Duplicate
                 if (source.ExternalMediaDependencies || clip.ExternalMediaDependencies) return null;
                 string a = MediaVersions.FeatureKey(source), b = MediaVersions.FeatureKey(clip);
                 if (a == null || b == null) return null;
-                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string local = DataPaths.Folder;
                 if (String.IsNullOrEmpty(local)) return null;
                 string key = String.Format(CultureInfo.InvariantCulture,
                     "native-review-1.31|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}",
@@ -30,7 +30,7 @@ namespace Duplicate
                     BitConverter.DoubleToInt64Bits(clip.Duration), BitConverter.DoubleToInt64Bits(source.FrameRate),
                     BitConverter.DoubleToInt64Bits(clip.FrameRate));
                 if (grade) key = "whole-grade-1.32|" + key;
-                return Path.Combine(local, "Duplicate Video Finder", "ClipChecks-v1", MediaVersions.Hash(key) + ".check");
+                return Path.Combine(local, "ClipChecks-v1", MediaVersions.Hash(key) + ".check");
             }
 
             private static bool CacheFailure(Exception ex)

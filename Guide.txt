@@ -1,4 +1,4 @@
-FrameTwins — Duplicate Video Finder 1.51
+FrameTwins — Video comparison 1.52
 Copyright 2026 Katzine. PolyForm Noncommercial License 1.0.0
 https://polyformproject.org/licenses/noncommercial/1.0.0
 
@@ -201,13 +201,20 @@ Open Scan notes for skipped paths, unreadable files and decoding problems.
 Move to folder moves a file to an existing folder on the same volume and
 preserves any existing destination file.
 
-Confirm deletions is on by default. The switch above Dark mode is saved
-across restarts. When on, review the listed paths before confirming a
-permanent deletion. When off, delete buttons act immediately, including
-for saved choices and entire groups. There is no Recycle Bin recovery.
+Two independent switches above Dark mode control removal. New profiles
+start with both switches on. Existing profiles keep the previous direct
+deletion behavior until you change it. FrameTwins saves both settings.
 
-Delete removes the video shown on that card. Delete other files permanently
-keeps the selected video and removes every file under Compare with, even
+Use Recycle Bin sends files and empty folders to the Windows Recycle Bin.
+If Windows disables recycling or FrameTwins cannot verify the drive or its
+capacity, the app reports the problem and skips the affected item. It never
+retries with permanent deletion. Turning this switch off deletes permanently.
+
+Confirm deletions lets you review the paths before acting. Turning it off
+makes removal immediate, including saved choices and entire groups.
+
+Recycle or Delete removes the video shown on that card. Removing the other
+copies keeps the selected video and removes every file under Compare with, even
 copies marked to keep elsewhere. Check the filename above the cards first.
 Deleting a file removes it from all groups where it appears.
 
@@ -217,7 +224,7 @@ a short clip and deleting the rest removes the longer source and other clips.
 The finder checks the selected file before deleting anything and keeps it
 open during deletion. Locked or changed files are skipped and reported.
 
-Delete entire group removes every listed file, including To keep and any
+Removing the entire group affects every listed file, including To keep and any
 copies marked to keep elsewhere. The finder checks all listed files before
 deleting the first one. Deleted paths disappear from every match group.
 
@@ -241,7 +248,7 @@ Copy ffmpeg.exe, ffprobe.exe and any matching DLLs from its bin directory
 to a tools folder beside FrameTwins.exe, or put the tools on PATH.
 Exact-copy checks also work without FFmpeg.
 
-Scan folder settings and cached video data are kept under %LOCALAPPDATA%\Duplicate Video Finder.
+Scan folder settings and cached video data are kept under %LOCALAPPDATA%\FrameTwins.
 The finder keeps up to 32,768 fingerprints and up to 16,384 timelines. The timeline
 cache has a 4 GiB limit. It also keeps up to 544 MiB of motion and edge measurements
 to speed up repeat scene comparisons. It checks these measurements against the
@@ -281,8 +288,8 @@ original order. Up to three independent video pairs can be verified at once.
 During a scan, the finder can reuse up to 96 MiB of decoded verification
 pictures after checking the video version, timestamps and decoder output.
 Each direction still requires its own coverage check. The optional
-Duplicate.Simd.dll accelerates visual scoring on the CPU.
-Duplicate.Match.dll accelerates timeline comparison, motion scoring and
+FrameTwins.Simd.dll accelerates visual scoring on the CPU.
+FrameTwins.Match.dll accelerates timeline comparison, motion scoring and
 picture verification with Rust and SIMD. The app automatically uses its
 original C# calculations if AVX2 is unavailable or the helper is missing
 or does not match the installed build. No Rust installation is needed to run it.
@@ -290,12 +297,12 @@ Visual sampling seeks to five positions. Finding similar scenes can also require
 reading a qualifying video's timeline from start to finish. The full-length
 and partial comparisons share that timeline.
 
-Duplicate.Metadata.exe reuses FFmpeg readers for common MP4 and Matroska files,
+FrameTwins.Metadata.exe reuses FFmpeg readers for common MP4 and Matroska files,
 including WebM. The finder uses ffprobe directly for other formats and when the
 helper or compatible FFmpeg libraries are unavailable.
 
 The source is in the repository's Source folder at
-https://github.com/Katzine/frametwins/tree/v1.51/Source
+https://github.com/Katzine/frametwins/tree/v1.52/Source
 Run Source\build.ps1 in PowerShell to rebuild the finder
 using the Windows .NET Framework compiler. Building the optional native helpers
 also requires the Visual C++ build tools and Windows SDK. The metadata helper
@@ -303,5 +310,5 @@ additionally requires FFmpeg development headers.
 To rebuild the Rust matcher, use an x64 MSVC Rust toolchain with rustc.exe
 on PATH or supply -RustCompiler with its full path to Source\build.ps1.
 Without rustc the build uses the C# matcher by default. To reuse the shipped
-matcher, pass -VerifiedMatcher with the path to Duplicate.Match.dll. The
+matcher, pass -VerifiedMatcher with the path to FrameTwins.Match.dll. The
 build checks the binary and both Rust sources before accepting it.

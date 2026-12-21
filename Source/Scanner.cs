@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 
-namespace Duplicate
+namespace FrameTwins
 {
     public enum ScanMode { Exact, Visual, Partial, Combined }
 
@@ -1659,10 +1659,10 @@ namespace Duplicate
             {
                 try
                 {
-                    string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    string local = DataPaths.Folder;
                     if (String.IsNullOrEmpty(local)) return;
                     // The folder version describes the frame fingerprint. Its metadata record is separately versioned.
-                    string path = Path.Combine(local, "Duplicate Video Finder", "Fingerprints-v1");
+                    string path = Path.Combine(local, "Fingerprints-v1");
                     Directory.CreateDirectory(path);
                     folder = path;
                 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#101016">
-  <title>FrameTwins — Duplicate Video Finder for Windows</title>
+  <title>FrameTwins — Find matching videos on Windows</title>
   <meta name="description" content="Find duplicate videos, re-encoded copies and excerpts from longer recordings. Compare quality and choose the copy to keep. Portable app for Windows x64.">
   <link rel="canonical" href="https://katzine.github.io/frametwins/">
   <link rel="icon" type="image/svg+xml" href="mark.svg">
@@ -37,14 +37,14 @@
 <main id="main">
   <div class="hero wrap">
     <div class="intro">
-      <div class="edition"><span>v1.51</span> Windows x64</div>
+      <div class="edition"><span>v1.52</span> Windows x64</div>
       <h1>Find duplicates.<br><em>Keep the best.</em></h1>
       <p>Spot identical videos, re-encoded copies and short clips from longer recordings. Compare them side by side and choose what stays.</p>
       <div class="actions">
-        <a class="primary" href="https://github.com/Katzine/frametwins/releases/download/v1.51/FrameTwins-1.51-windows-x64.zip"><svg class="icon" aria-hidden="true"><use href="#windows"/></svg>Download for Windows</a>
+        <a class="primary" href="https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64.zip"><svg class="icon" aria-hidden="true"><use href="#windows"/></svg>Download for Windows</a>
         <a class="guide" href="#setup">Setup guide<svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></a>
       </div>
-      <div class="fine">Portable ZIP <b>·</b> 447 KiB <b>·</b> Free for noncommercial use</div>
+      <div class="fine">Portable ZIP <b>·</b> 452 KiB <b>·</b> Free for noncommercial use</div>
     </div>
     <section class="example" aria-label="Interactive example of a match review">
       <div class="review-head">
@@ -100,10 +100,10 @@
     <div>
       <h2>Set up on Windows</h2>
       <p>Windows x64 with .NET Framework 4.8</p>
-      <a class="text-link" href="https://github.com/Katzine/frametwins/releases/tag/v1.51">Release notes &amp; checksum <svg class="icon diagonal" aria-hidden="true"><use href="#arrow"/></svg></a>
+      <a class="text-link" href="https://github.com/Katzine/frametwins/releases/tag/v1.52">Release notes &amp; checksum <svg class="icon diagonal" aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
     <ol>
-      <li><h3>Extract the ZIP</h3><p><a href="https://github.com/Katzine/frametwins/releases/download/v1.51/FrameTwins-1.51-windows-x64.zip">Download v1.51</a> and extract all files into one folder. The app is portable and unsigned. You can also <a href="https://github.com/Katzine/frametwins/tree/v1.51#build-from-source">build it from source</a>.</p></li>
+      <li><h3>Extract the ZIP</h3><p><a href="https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64.zip">Download v1.52</a> and extract all files into one folder. The app is portable and unsigned. You can also <a href="https://github.com/Katzine/frametwins/tree/v1.52#build-from-source">build it from source</a>.</p></li>
       <li><h3>Add FFmpeg for visual matches</h3><p>Get a <a href="https://ffmpeg.org/download.html#build-windows">Windows build of FFmpeg</a>. Copy the contents of its <code>bin</code> folder, including <code>ffmpeg.exe</code> and <code>ffprobe.exe</code>, into a <code>tools</code> folder beside <code>FrameTwins.exe</code>. You can skip this if both tools are on PATH. Exact matching works without them.</p></li>
       <li><h3>Run your first scan</h3><p>Open <code>FrameTwins.exe</code>, add a folder and select <strong>Find duplicate videos</strong>. Play the files and check edits, audio and subtitles before deleting.</p></li>
     </ol>
@@ -113,19 +113,21 @@
     <div class="questions">
       <details><summary>Where can I get help?</summary><p>See the <a href="https://github.com/Katzine/frametwins/wiki">wiki</a> for setup and troubleshooting. Ask questions and share ideas in <a href="https://github.com/Katzine/frametwins/wiki">Wiki</a>
   <a href="https://github.com/Katzine/frametwins/discussions">Discussions</a>. If something breaks, <a href="https://github.com/Katzine/frametwins/issues/new/choose">report a bug</a>. Hide personal filenames, paths and previews before posting.</p></details>
-      <details><summary>Does a scan delete anything?</summary><p>No. Scanning and choosing a copy leave your videos in place. Delete actions bypass the Recycle Bin. Confirmations are on by default. Turning off <strong>Confirm deletions</strong> lets you remove videos and empty folders immediately, even if you marked a copy to keep elsewhere. Deleting an entire group also removes the copy marked <strong>To keep</strong>.</p></details>
+      <details><summary>Does a scan delete anything?</summary><p>No. Scanning and choosing a copy leave your videos in place. Removing an entire group also removes the copy marked <strong>To keep</strong>.</p></details>
+      <details><summary>Can I use the Windows Recycle Bin?</summary><p>Yes. Turn on <strong>Use Recycle Bin</strong> above Dark mode. If the drive cannot recycle an item, FrameTwins reports the problem. Turning the switch off makes deletions permanent. The separate <strong>Confirm deletions</strong> switch controls whether you review the paths first. Both start on for new installations. Existing profiles keep their prior behavior.</p></details>
       <details><summary>How reliable are visual matches?</summary><p>Exact copies are checked with SHA-256. Visual matches compare pictures and motion. The scanner checks beyond shared intros and outros, but similar scenes can still contain different footage or audio. Review the time ranges and play both files.</p></details>
-      <details><summary>Where does my data go?</summary><p>The app processes videos on your PC. It saves settings, scan reports and cached comparisons under <code>%LOCALAPPDATA%\Duplicate Video Finder</code>. You can export the results as a CSV file.</p></details>
+      <details><summary>Where does my data go?</summary><p>The app processes videos on your PC. It saves settings, scan reports and cached comparisons under <code>%LOCALAPPDATA%\FrameTwins</code>. You can export the results as a CSV file.</p></details>
       <details><summary>Can I hide a match or clean up empty folders?</summary><p><strong>Ignore this pair</strong> hides that comparison across scans. Restore it from <strong>Ignored pairs</strong>. After cleanup, choose <strong>Find empty folders</strong> to review any directories left behind.</p></details>
       <details><summary>Can I use FrameTwins for work?</summary><p>This release is for noncommercial use. The <a href="https://github.com/Katzine/frametwins/blob/main/LICENSE.md">PolyForm Noncommercial License</a> lists permitted uses, including specific educational and nonprofit uses.</p></details>
     </div>
   </section>
 </main>
 <footer class="wrap"><div><img src="mark.svg" width="24" height="24" alt="">FrameTwins</div>
+  <a class="text-link" href="https://ko-fi.com/katzy">Support on Ko-fi <svg class="icon diagonal" aria-hidden="true"><use href="#arrow"/></svg></a>
   <a href="https://github.com/Katzine/frametwins/wiki">Wiki</a>
   <a href="https://github.com/Katzine/frametwins/discussions">Discussions</a>
   <a href="https://github.com/Katzine/frametwins/blob/main/LICENSE.md">License</a>
-  <a href="https://github.com/Katzine/frametwins/tree/v1.51/Source">Source code</a><a href="https://github.com/Katzine/frametwins/releases">Releases</a>
+  <a href="https://github.com/Katzine/frametwins/tree/v1.52/Source">Source code</a><a href="https://github.com/Katzine/frametwins/releases">Releases</a>
   <a href="#main">Back to top ↑</a>
 </footer>
 </body>

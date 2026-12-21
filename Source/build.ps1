@@ -5,7 +5,7 @@ $output = [System.IO.Path]::GetFullPath($OutputDirectory)
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $compiler = Join-Path $framework 'csc.exe'
 $refs = @('System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Security.dll', 'System.Xml.dll', 'System.Xml.Linq.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll', 'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll')
-$options = @('/nologo', '/target:winexe', '/platform:x64', '/langversion:5', '/optimize+', '/utf8output', "/out:$(Join-Path $output 'FrameTwins.exe')", "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')", "/win32icon:$(Join-Path $PSScriptRoot 'Duplicate.ico')")
+$options = @('/nologo', '/target:winexe', '/platform:x64', '/langversion:5', '/optimize+', '/utf8output', "/out:$(Join-Path $output 'FrameTwins.exe')", "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')", "/win32icon:$(Join-Path $PSScriptRoot 'FrameTwins.ico')")
 $options += $refs | ForEach-Object { "/reference:$(Join-Path $framework $_)" }
 $options += @('MainWindow.xaml','VideoCard.xaml','ComparisonRow.xaml','EmptyFoldersDialog.xaml','ThemedControls.xaml','Dark.xaml','Light.xaml') | ForEach-Object { "/resource:$(Join-Path $PSScriptRoot $_),$_" }
 $options += Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | ForEach-Object FullName
@@ -36,7 +36,7 @@ $stem = Join-Path $output ([guid]::NewGuid().ToString('N'))
 try {
     if ($VerifiedMatcher) {
         # Reuse the released Rust code only while both input sources are identical.
-        if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'MatchScores.rs')).Hash -ne '6E4420C1A8BC94C3E06A3130BC102740B85F4F3B147B72E916DE7DD10B51EC0E' -or
+        if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'MatchScores.rs')).Hash -ne '8AF81F4672545EF743CF5319DA72F72CFDA1925B34D110758CC5A19D7660CC68' -or
             (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'PictureScores.rs')).Hash -ne '87F94DA577580BFF12D60AFBF9B0E9803FC7F8A3E749D1E721FF5364A3EA037E') {
             throw 'Rust sources changed. Recompile the matcher.'
         }
@@ -51,14 +51,14 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Rust compilation failed with code $LASTEXITCODE." }
     }
     if ($RustCompiler -or $VerifiedMatcher) {
-        $dll = Join-Path $output 'Duplicate.Match.dll'
+        $dll = Join-Path $output 'FrameTwins.Match.dll'
         if (!$VerifiedMatcher -or (Get-Item -LiteralPath $VerifiedMatcher).FullName -ne $dll) {
             Copy-Item -LiteralPath "$stem.dll" -Destination $dll -Force
         }
         $sha = [Security.Cryptography.SHA256]::Create()
         try { [IO.File]::WriteAllBytes("$stem.sha256", $sha.ComputeHash([IO.File]::ReadAllBytes("$stem.dll"))) }
         finally { $sha.Dispose() }
-        $options += "/resource:$stem.sha256,Duplicate.Match.sha256"
+        $options += "/resource:$stem.sha256,FrameTwins.Match.sha256"
     } else {
         Write-Output 'Rust compiler unavailable. Using the managed matcher.'
     }

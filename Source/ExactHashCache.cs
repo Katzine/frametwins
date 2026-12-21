@@ -5,7 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // Only a full SHA-256 calculated from an open file with a verified source version enters this ledger.
     internal sealed class ExactHashCache
@@ -21,9 +21,8 @@ namespace Duplicate
         {
             try
             {
-                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                if (String.IsNullOrEmpty(local)) return;
-                string folder = Path.Combine(local, "Duplicate Video Finder");
+                string folder = DataPaths.Folder;
+                if (String.IsNullOrEmpty(folder)) return;
                 Directory.CreateDirectory(folder);
                 path = Path.Combine(folder, "ExactHashes-v1.bin");
                 foreach (var pair in Read()) previous[pair.Key] = pair.Value;

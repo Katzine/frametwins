@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static partial class PartialMatcher
     {

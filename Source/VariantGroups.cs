@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static class VariantGroups
     {

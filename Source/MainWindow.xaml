@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="FrameTwins — Duplicate Video Finder" Width="1240" Height="835" MinWidth="910" MinHeight="600"
+        Title="FrameTwins — Video comparison" Width="1240" Height="835" MinWidth="910" MinHeight="600"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBg}" FontFamily="Segoe UI"
         Foreground="{DynamicResource TextMain}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
         AllowDrop="True">
@@ -115,6 +115,9 @@
         <Trigger Property="Tag" Value="Delete">
           <Setter TargetName="Icon" Property="Data" Value="M2,1 L6,1 6,0 11,0 11,1 15,1 15,3 2,3 Z M3,4 L14,4 13,16 4,16 Z M6,6 L6.5,14 7.5,14 7,6 Z M10,6 L9.5,14 10.5,14 11,6 Z"/>
         </Trigger>
+        <Trigger Property="Tag" Value="Confirm">
+          <Setter TargetName="Icon" Property="Data" Value="M8,0 L15,3 15,8 Q15,13 8,17 Q1,13 1,8 L1,3 Z M3,8 L7,12 13,5 11.6,3.8 7,9.2 4.4,6.6 Z"/>
+        </Trigger>
         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="SwitchBox" Property="Opacity" Value=".55"/></Trigger>
         <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="{DynamicResource RailFocus}"/><Setter TargetName="Knob" Property="Fill" Value="{DynamicResource SwitchOnThumb}"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SwitchBox" Property="Background" Value="{DynamicResource RailHover}"/></Trigger>
@@ -132,19 +135,31 @@
             </Border>
             <StackPanel Margin="11,-3,0,0">
               <TextBlock Text="FrameTwins" FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource RailTitle}"/>
-              <TextBlock Text="Duplicate video finder" FontSize="12" Foreground="{DynamicResource RailSubtitle}"/>
-              <TextBlock x:Name="AppVersion" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource RailAccent}"/>
+              <TextBlock Text="Video comparison" FontSize="12" Foreground="{DynamicResource RailSubtitle}"/>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="AppVersion" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource RailAccent}"/>
+                <TextBlock Margin="11,0,0,0" FontSize="12">
+                  <Hyperlink x:Name="SupportLink" NavigateUri="https://ko-fi.com/katzy" Foreground="{DynamicResource RailAccent}"
+                             ToolTip="Open ko-fi.com/katzy in your browser" AutomationProperties.Name="Support FrameTwins on Ko-fi">Support on Ko-fi ↗</Hyperlink>
+                </TextBlock>
+              </StackPanel>
             </StackPanel>
           </StackPanel>
           <Border Height="1" Background="{DynamicResource RailDivider}" Margin="0,12,0,13"/>
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
-          <CheckBox x:Name="ConfirmDeletions" Content="Confirm deletions" Tag="Delete" Template="{StaticResource RailSwitch}"
+          <CheckBox x:Name="UseRecycleBin" Content="Use Recycle Bin" Tag="Delete" Template="{StaticResource RailSwitch}"
                     IsChecked="True" Cursor="Hand" FontSize="13" Foreground="{DynamicResource RailText}"
-                    ToolTip="Ask before permanently deleting videos, groups or empty folders. Turning this off also skips warnings for saved choices."
+                    ToolTip="On moves videos and empty folders to the Windows Recycle Bin. If recycling is unavailable, the operation stops. Off deletes permanently."
+                    AutomationProperties.HelpText="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+          <TextBlock x:Name="DeleteDestination" Margin="4,0,4,2" TextWrapping="Wrap" FontSize="12"
+                     Foreground="{DynamicResource Danger}" Text="Files and folders are deleted permanently."/>
+          <CheckBox x:Name="ConfirmDeletions" Content="Confirm deletions" Tag="Confirm" Template="{StaticResource RailSwitch}"
+                    IsChecked="True" Cursor="Hand" FontSize="13" Foreground="{DynamicResource RailText}"
+                    ToolTip="Ask before removing videos, groups or empty folders. Turning this off also skips warnings for saved choices."
                     AutomationProperties.HelpText="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
           <TextBlock x:Name="InstantDeleteNotice" Visibility="Collapsed" FontSize="12" Foreground="{DynamicResource Danger}"
-                     Margin="4,0,4,3" TextWrapping="Wrap" Text="One click permanently deletes files, groups and folders, even saved choices."/>
+                     Margin="4,0,4,3" TextWrapping="Wrap" Text="One click also removes saved choices."/>
           <CheckBox x:Name="DarkMode" Content="Dark mode" IsChecked="True" Cursor="Hand" FontSize="13"
                     Template="{StaticResource RailSwitch}" Foreground="{DynamicResource RailText}" ToolTip="Switch between dark and light appearance"/>
           <Border Height="1" Background="{DynamicResource RailDivider}" Margin="0,14,0,13"/>

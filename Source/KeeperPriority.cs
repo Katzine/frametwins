@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Xml.Linq;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal enum KeeperCriterion { Bitrate, PreferredLocation, Resolution, FrameRate, Duration, FileSize }
 

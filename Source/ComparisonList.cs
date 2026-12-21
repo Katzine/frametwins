@@ -9,7 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal sealed class ComparisonList : ListBox
     {

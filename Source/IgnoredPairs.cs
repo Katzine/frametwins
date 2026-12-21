@@ -8,7 +8,7 @@ using System.Threading;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal sealed class IgnoredPair
     {
@@ -103,7 +103,7 @@ namespace Duplicate
             if (String.IsNullOrEmpty(path)) return;
             this.path = Path.GetFullPath(path);
             using (var sha = SHA256.Create())
-                mutexName = @"Local\Duplicate.IgnoredPairs." + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(this.path.ToUpperInvariant()))).Replace("-", "");
+                mutexName = @"Local\FrameTwins.IgnoredPairs." + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(this.path.ToUpperInvariant()))).Replace("-", "");
             Reload();
         }
 

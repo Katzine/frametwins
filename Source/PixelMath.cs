@@ -1,4 +1,4 @@
-namespace Duplicate
+namespace FrameTwins
 {
     internal static class PixelMath
     {

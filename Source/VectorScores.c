@@ -1,7 +1,7 @@
 #include <emmintrin.h>
 
 // Windows x64 guarantees SSE2. All sums fit in signed 32 bits for the scanner's fixed samples.
-__declspec(dllexport) int DuplicateColorScore_v1(const unsigned char *left, const unsigned char *right,
+__declspec(dllexport) int FrameTwinsColorScore_v1(const unsigned char *left, const unsigned char *right,
         int frameBytes, int frames, int frameCap, int looseCap, int totalCap)
 {
     int total = 0, looseFrames = 0;
@@ -23,7 +23,7 @@ __declspec(dllexport) int DuplicateColorScore_v1(const unsigned char *left, cons
     return total;
 }
 
-__declspec(dllexport) int DuplicateSquaredScore_v1(const signed char *left, const signed char *right,
+__declspec(dllexport) int FrameTwinsSquaredScore_v1(const signed char *left, const signed char *right,
         int offset, int length)
 {
     __m128i zero = _mm_setzero_si128(), sums = zero;

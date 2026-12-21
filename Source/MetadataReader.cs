@@ -8,13 +8,13 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // A private reader for each metadata worker. Cache-only scans never start a child process.
     internal sealed class MetadataReader : IDisposable
     {
         private static readonly string AppFolder = Path.GetDirectoryName(typeof(MetadataReader).Assembly.Location);
-        private static readonly string Helper = Path.Combine(AppFolder, "Duplicate.Metadata.exe");
+        private static readonly string Helper = Path.Combine(AppFolder, "FrameTwins.Metadata.exe");
         private static readonly HashSet<string> Containers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { ".mp4", ".m4v", ".mov", ".qt", ".f4v", ".3gp", ".3g2", ".3gpp", ".3gpp2", ".mkv", ".webm" };
         private readonly string libraryFolder;

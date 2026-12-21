@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // Each clip has its own alignment against the source. Sibling clips may be disjoint.
     internal static partial class ExcerptGroups

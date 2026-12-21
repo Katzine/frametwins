@@ -5,7 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static class KeeperDialog
     {

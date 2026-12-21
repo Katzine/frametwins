@@ -5,7 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal sealed class KeepPriorityControls
     {

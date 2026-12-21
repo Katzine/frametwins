@@ -13,7 +13,7 @@ using System.Threading;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32.SafeHandles;
 
-namespace Duplicate
+namespace FrameTwins
 {
     public sealed class GroupDeleteResult
     {
@@ -189,12 +189,18 @@ namespace Duplicate
 
         public static void DeletePermanently(MatchGroup group, VideoItem file)
         {
-            ValidateSelection(group, file);
-            using (var survivor = OpenSurvivor(group, file))
-                DeleteChecked(file);
+            Delete(group, file, false);
         }
 
-        public static GroupDeleteResult DeleteOtherCopies(MatchGroup group, VideoItem keeper, IEnumerable<VideoItem> targets)
+        public static void Delete(MatchGroup group, VideoItem file, bool recycle)
+        {
+            ValidateSelection(group, file);
+            if (recycle) RecycleBin.Check(file.Path);
+            using (var survivor = OpenSurvivor(group, file))
+                DeleteChecked(file, recycle);
+        }
+
+        public static GroupDeleteResult DeleteOtherCopies(MatchGroup group, VideoItem keeper, IEnumerable<VideoItem> targets, bool recycle = false)
         {
             ValidateSelection(group, keeper);
             if (targets == null) throw new ArgumentNullException("targets");
@@ -216,13 +222,14 @@ namespace Duplicate
             }
 
             var result = new GroupDeleteResult();
+            if (recycle && !CanRecyclePlan(plan, result)) return result;
             using (var retained = OpenChecked(keeper, FileShare.Read))
             {
                 foreach (VideoItem target in plan)
                 {
                     try
                     {
-                        DeleteChecked(target);
+                        DeleteChecked(target, recycle);
                         result.DeletedPaths.Add(target.Path);
                     }
                     catch (Exception ex)
@@ -235,7 +242,24 @@ namespace Duplicate
             return result;
         }
 
-        public static GroupDeleteResult DeleteEntireGroup(MatchGroup group, IEnumerable<VideoItem> confirmedFiles)
+        // Avoid hashing large videos on drives that cannot recycle them. Recheck each
+        // file at the time of removal in case the available capacity has changed.
+        private static bool CanRecyclePlan(List<VideoItem> plan, GroupDeleteResult result)
+        {
+            var plannedBytes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            foreach (var target in plan)
+            {
+                try { RecycleBin.Check(target.Path, plannedBytes); }
+                catch (Exception ex)
+                {
+                    if (!IsFileActionError(ex)) throw;
+                    result.Failures.Add(target.Path + Environment.NewLine + ex.Message);
+                }
+            }
+            return result.Failures.Count == 0;
+        }
+
+        public static GroupDeleteResult DeleteEntireGroup(MatchGroup group, IEnumerable<VideoItem> confirmedFiles, bool recycle = false)
         {
             if (confirmedFiles == null) throw new ArgumentNullException("confirmedFiles");
             var plan = new List<VideoItem>(confirmedFiles);
@@ -254,6 +278,7 @@ namespace Duplicate
             }
 
             var result = new GroupDeleteResult();
+            if (recycle && !CanRecyclePlan(plan, result)) return result;
             var handles = new List<FileStream>(plan.Count);
             try
             {
@@ -278,11 +303,13 @@ namespace Duplicate
                 {
                     try
                     {
-                        MarkForDeletion(handles[i]);
+                        if (recycle) RecycleChecked(plan[i], handles[i]);
+                        else MarkForDeletion(handles[i]);
                         result.DeletedPaths.Add(plan[i].Path);
                     }
-                    catch (IOException ex)
+                    catch (Exception ex)
                     {
+                        if (!IsFileActionError(ex)) throw;
                         result.Failures.Add(plan[i].Path + Environment.NewLine + ex.Message);
                     }
                 }
@@ -300,10 +327,30 @@ namespace Duplicate
                 ex is CryptographicException || ex is NotSupportedException || ex is ArgumentException;
         }
 
-        private static void DeleteChecked(VideoItem file)
+        private static void DeleteChecked(VideoItem file, bool recycle)
         {
             using (var selected = OpenChecked(file, FileShare.Read, FileSystemRights.Read | FileSystemRights.Delete))
-                MarkForDeletion(selected);
+            {
+                if (recycle) RecycleChecked(file, selected);
+                else MarkForDeletion(selected);
+            }
+        }
+
+        private static void RecycleChecked(VideoItem file, FileStream selected)
+        {
+            // The Shell needs delete sharing for the final rename. Hold the original
+            // lock through PreDeleteItem and keep writes blocked for the whole operation.
+            using (var guard = File.Open(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            {
+                if (!SameFile(selected.SafeFileHandle, guard.SafeFileHandle)) throw Changed(file);
+                RecycleBin.Move(file.Path, delegate
+                {
+                    if (!MatchesSnapshot(file, guard)) throw Changed(file);
+                    using (var current = File.Open(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                        if (!SameFile(guard.SafeFileHandle, current.SafeFileHandle)) throw Changed(file);
+                    selected.Dispose();
+                });
+            }
         }
 
         private static void MarkForDeletion(FileStream selected)

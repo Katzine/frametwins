@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // A path can belong to a full-video group and to several unrelated partial-match pairs.
     // Selection is scoped to a group. Another group may need to confirm a conflicting choice.

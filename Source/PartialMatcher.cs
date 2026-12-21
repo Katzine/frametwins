@@ -11,7 +11,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal sealed class PartialPair
     {
@@ -727,15 +727,14 @@ namespace Duplicate
             string stage = fullLength ? "Reading full-length scene timelines" : "Reading partial-match timelines";
             var temp = new Lazy<string>(() =>
             {
-                string path = Path.Combine(Path.GetTempPath(), "DuplicateTimelines-" + Guid.NewGuid().ToString("N"));
+                string path = Path.Combine(Path.GetTempPath(), "FrameTwinsTimelines-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(path);
                 return path;
             });
             try
             {
-                string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Duplicate Video Finder", "Timelines-v2");
-                try { Directory.CreateDirectory(cache); }
+                string cache = DataPaths.Folder == null ? null : Path.Combine(DataPaths.Folder, "Timelines-v2");
+                try { if (cache != null) Directory.CreateDirectory(cache); }
                 catch (Exception ex) { if (!Recoverable(ex)) throw; cache = null; }
                 var timelines = new Timeline[representatives.Count];
                 var warnings = new string[representatives.Count];

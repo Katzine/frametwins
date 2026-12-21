@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // These ranges are for one review row. They do not confer coverage or
     // replace the independent scene matches supplied to the native verifier.

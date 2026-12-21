@@ -5,7 +5,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // Match spatial motion and shot layout across different renderings of a scene.
     // RGB is used to locate changes and contours, never compared between costumes.

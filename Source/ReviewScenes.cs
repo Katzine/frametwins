@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // Saved on the original items, separately from native coverage and match ranges.
     // Each projection must still contain both original rows and any common witness.

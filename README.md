@@ -4,7 +4,7 @@
 
 Find exact copies, resized or re-encoded videos, and short clips taken from longer recordings. Compare the same moment side by side, see where the cuts differ and decide which files to keep.
 
-**[Download v1.51 for Windows x64](https://github.com/Katzine/frametwins/releases/download/v1.51/FrameTwins-1.51-windows-x64.zip)** · [Try the interactive example](https://katzine.github.io/frametwins/) · [Read the release notes](https://github.com/Katzine/frametwins/releases/tag/v1.51)
+**[Download v1.52 for Windows x64](https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64.zip)** · [Try the interactive example](https://katzine.github.io/frametwins/) · [Read the release notes](https://github.com/Katzine/frametwins/releases/tag/v1.52)
 
 Portable Windows desktop app. Free for noncommercial use. Scans run locally.
 
@@ -18,7 +18,14 @@ Portable Windows desktop app. Free for noncommercial use. Scans run locally.
 4. Use **Keep this copy** to change the suggestion or **Ignore this pair** to hide a false positive. Both choices are remembered. Export a CSV if you want to review the results later.
 
 > [!WARNING]
-> **Deletion is permanent and bypasses the Recycle Bin.** Scanning and choosing a keeper leave your files in place. The **Confirm deletions** switch is on by default. Turning it off skips prompts for individual files, other copies, entire groups and empty folders, including warnings about choices saved elsewhere. Deleting an entire group includes the file marked **To keep**.
+> **Check both switches above Dark mode before removing anything.** Scanning and choosing a keeper leave your files in place. Removing an entire group includes the video marked **To keep**.
+
+| Setting | On | Off |
+| --- | --- | --- |
+| **Use Recycle Bin** | Send videos and empty folders to the Windows Recycle Bin. If Windows cannot recycle them, FrameTwins reports the problem. | Permanently delete the selected items. |
+| **Confirm deletions** | Review the paths before the action. | Act in one click, including copies marked to keep elsewhere. |
+
+Both switches are on for new installations. Existing profiles keep their previous deletion behavior until you change it. FrameTwins remembers the switches independently. Recycling needs an enabled Recycle Bin on a supported local drive with enough space.
 
 ## Reviewing a match
 
@@ -28,21 +35,23 @@ Portable Windows desktop app. Free for noncommercial use. Scans run locally.
 | Visual match | Pictures line up across different versions. Check audio, subtitles and edits before removing a copy. |
 | Shared footage | Check the matched time ranges. A clip and a longer recording can each have footage the other lacks. |
 
-Use **To keep priority** to reorder bitrate, preferred location, resolution, frame rate, length and file size. You can always override the automatic choice. The app stores preferences, scan reports and cached comparisons in `%LOCALAPPDATA%\Duplicate Video Finder`.
+Use **To keep priority** to reorder bitrate, preferred location, resolution, frame rate, length and file size. You can always override the automatic choice. The app stores preferences, scan reports and cached comparisons in `%LOCALAPPDATA%\FrameTwins`.
 
 Visit the [FrameTwins wiki](https://github.com/Katzine/frametwins/wiki) for setup and troubleshooting. See the [full guide](Guide.txt) for matching limitations, caching and file actions.
 
 ## Verify the download
 
-The Windows binaries are unsigned. Compare the SHA-256 of the ZIP with the [published checksum](https://github.com/Katzine/frametwins/releases/download/v1.51/FrameTwins-1.51-windows-x64.zip.sha256).
+The Windows binaries are unsigned. Compare the SHA-256 of the ZIP with the [published checksum](https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64.zip.sha256).
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\FrameTwins-1.51-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\FrameTwins-1.52-windows-x64.zip
 ```
 
-The checksum identifies the published archive. You can also inspect the [source for v1.51](https://github.com/Katzine/frametwins/tree/v1.51/Source) and build your own copy.
+The checksum identifies the published archive. You can also inspect the [source for v1.52](https://github.com/Katzine/frametwins/tree/v1.52/Source) and build your own copy.
 
 ## Build from source
+
+The Windows interface, scan coordination and grouping rules use C# and WPF. The Rust matcher uses AVX2 for timeline differences, motion, layout and picture comparisons. Separate C helpers accelerate scoring and metadata reads. FFmpeg handles decoding. The Windows ZIP includes all three native helpers.
 
 From the repository root in PowerShell on Windows x64 with .NET Framework 4.8, run
 
@@ -53,7 +62,7 @@ From the repository root in PowerShell on Windows x64 with .NET Framework 4.8, r
 The script uses the Windows .NET Framework C# compiler and writes `build\FrameTwins.exe`. The managed matcher works without the optional native helpers.
 
 - To build the Rust matcher, install the x64 MSVC Rust toolchain with its linker and have `rustc.exe` on PATH, or pass `-RustCompiler` with its full path. The source is in [MatchScores.rs](Source/MatchScores.rs) and [PictureScores.rs](Source/PictureScores.rs).
-- To reuse the release matcher, pass `-VerifiedMatcher` with the path to the extracted `Duplicate.Match.dll`. The script verifies that DLL and the two Rust source files.
+- To reuse the release matcher, pass `-VerifiedMatcher` with the path to the extracted `FrameTwins.Match.dll`. The script verifies that DLL and the two Rust source files.
 - [BuildMetadataReader.ps1](Source/BuildMetadataReader.ps1) detects Visual C++ build tools and a Windows SDK for the SIMD helper. The metadata helper also requires FFmpeg development headers under `%ProgramFiles%\FFmpeg\include`. Without it the app can use ffprobe directly.
 
 ## Help and feedback
@@ -62,6 +71,10 @@ The script uses the Windows .NET Framework C# compiler and writes `build\FrameTw
 - [Report a bug](https://github.com/Katzine/frametwins/issues/new/choose) with your version, the steps you took and what happened. Remove private paths and personal details first.
 
 Pull requests are closed. Please share your experience with the app through Issues or Discussions.
+
+## Support FrameTwins
+
+If FrameTwins helped you clean up your video library, you can [buy me a coffee on Ko-fi](https://ko-fi.com/katzy).
 
 ## License
 

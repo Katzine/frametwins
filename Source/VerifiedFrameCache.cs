@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using FrameKey = System.Tuple<string, string, string, string, double, double>;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static partial class PartialMatcher
     {

@@ -3,7 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static partial class PartialMatcher
     {

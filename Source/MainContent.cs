@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // An estimate from sampled pictures for comparing two edits, never proof
     // that one file contains every frame of the other. Times use the short copy.

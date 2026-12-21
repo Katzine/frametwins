@@ -4,7 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static class TimelineProof
     {

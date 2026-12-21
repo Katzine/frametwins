@@ -1,6 +1,6 @@
 using System;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static partial class PartialMatcher
     {

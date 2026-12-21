@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static partial class PartialMatcher
     {

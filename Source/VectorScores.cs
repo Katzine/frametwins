@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static class VectorScores
     {
@@ -19,13 +19,13 @@ namespace Duplicate
         static VectorScores()
         {
             if (Environment.OSVersion.Platform != PlatformID.Win32NT || IntPtr.Size != 8) return;
-            string path = Path.Combine(Path.GetDirectoryName(typeof(VectorScores).Assembly.Location), "Duplicate.Simd.dll");
+            string path = Path.Combine(Path.GetDirectoryName(typeof(VectorScores).Assembly.Location), "FrameTwins.Simd.dll");
             // The optional x64 helper uses the static CRT. Resolve its OS dependencies in System32.
             const uint searchSystem32 = 0x800;
             IntPtr module = LoadLibraryExW(path, IntPtr.Zero, searchSystem32);
             if (module == IntPtr.Zero) return;
-            IntPtr color = GetProcAddress(module, "DuplicateColorScore_v1");
-            IntPtr squared = GetProcAddress(module, "DuplicateSquaredScore_v1");
+            IntPtr color = GetProcAddress(module, "FrameTwinsColorScore_v1");
+            IntPtr squared = GetProcAddress(module, "FrameTwinsSquaredScore_v1");
             if (color == IntPtr.Zero || squared == IntPtr.Zero)
             {
                 FreeLibrary(module);

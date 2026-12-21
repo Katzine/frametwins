@@ -1,4 +1,4 @@
-//! Duplicate Video Finder matching kernels. Build for baseline x86-64.
+//! FrameTwins matching kernels. Build for baseline x86-64.
 //! The caller probes matcher_version before it binds the AVX2 exports.
 #![deny(unsafe_op_in_unsafe_fn)]
 

@@ -1,7 +1,7 @@
 /build/
 /FrameTwins.exe*
-/Duplicate.*.dll
-/Duplicate.Metadata.exe
+/FrameTwins.*.dll
+/FrameTwins.Metadata.exe
 .vs/
 *.pdb
 *.obj

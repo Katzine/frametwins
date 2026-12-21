@@ -7,7 +7,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static class ThemeDialogs
     {
@@ -42,24 +42,28 @@ namespace Duplicate
             Show(owner, title, message, "OK");
         }
 
-        internal static bool ConfirmDelete(Window owner, string message)
+        internal static bool ConfirmDelete(Window owner, string message, bool recycle)
         {
+            if (recycle) return Show(owner, "Recycle this video?", message, "Cancel", "Move to Recycle Bin");
             return Show(owner, "Delete video permanently?", message, "Cancel", "Delete permanently");
         }
 
-        internal static bool ConfirmDeleteEntireGroup(Window owner, string message)
+        internal static bool ConfirmDeleteEntireGroup(Window owner, string message, bool recycle)
         {
+            if (recycle) return Show(owner, "Recycle this entire group?", message, "Cancel", "Recycle entire group", true);
             return Show(owner, "Permanently delete this entire group?", message, "Cancel", "Delete entire group", true);
         }
 
-        internal static bool ConfirmDeleteOthers(Window owner, string message)
+        internal static bool ConfirmDeleteOthers(Window owner, string message, bool recycle)
         {
+            if (recycle) return Show(owner, "Recycle the other files?", message, "Cancel", "Recycle other files", true);
             return Show(owner, "Permanently delete the other files?", message, "Cancel", "Delete other files permanently", true);
         }
 
-        internal static bool ConfirmRemoveFolders(Window owner, string message)
+        internal static bool ConfirmRemoveFolders(Window owner, string message, bool recycle)
         {
-            return Show(owner, "Remove empty folders?", message, "Cancel", "Remove folders", true);
+            return recycle ? Show(owner, "Recycle empty folders?", message, "Cancel", "Move to Recycle Bin", true) :
+                Show(owner, "Permanently delete empty folders?", message, "Cancel", "Delete permanently", true);
         }
 
         internal static bool ConfirmClearKeeper(Window owner, string message)

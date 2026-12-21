@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // A new scan constructs new objects and may move groups up or down.
     // Restore the view from the actual members without creating a keeper pin.

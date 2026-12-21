@@ -9,7 +9,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Forms = System.Windows.Forms;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal sealed class WindowPlacementStore
     {

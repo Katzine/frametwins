@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal enum Difference { All, Quality, Resolution, Size, Duration, Bitrate, Codec }
 

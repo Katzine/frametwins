@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // Two complete scans share each mode's storage allowance. The inventory and toolchain are part
     // of the authenticated record. File paths in review results come from discovery.
@@ -14,6 +14,7 @@ namespace Duplicate
     {
         private const int MaxBytes = 32 * 1024 * 1024;
         private const int MaxGroups = 100000, MaxReferences = 500000;
+        // This identifier is part of the stored report format, independent of the app's name.
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Duplicate/verified report/1");
         private static readonly string[] Kinds = { "Exact", "Visual", "Partial", "Variant" };
         private readonly string path, previousPath, inventory;
@@ -44,8 +45,8 @@ namespace Duplicate
             {
                 string app = Path.GetDirectoryName(typeof(Scanner).Assembly.Location);
                 var paths = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-                paths.Add(Path.Combine(app, "Duplicate.Metadata.exe"));
-                paths.Add(Path.Combine(app, "Duplicate.Simd.dll"));
+                paths.Add(Path.Combine(app, "FrameTwins.Metadata.exe"));
+                paths.Add(Path.Combine(app, "FrameTwins.Simd.dll"));
                 foreach (string executable in new[] { probe, decoder }.Where(p => p != null).Distinct())
                 {
                     paths.Add(Path.GetFullPath(executable));
@@ -104,9 +105,9 @@ namespace Duplicate
             IList<VideoItem> files, string tools, CancellationToken cancel)
         {
             if (tools == null || files.Count == 0 || files.Count > MaxReferences) return null;
-            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string local = DataPaths.Folder;
             if (String.IsNullOrEmpty(local)) return null;
-            string path = Path.Combine(local, "Duplicate Video Finder", "Reports-v1", mode + ".bin");
+            string path = Path.Combine(local, "Reports-v1", mode + ".bin");
             return new ScanCheckpoint(path, Fingerprint(roots, mode, recursive, files, tools, cancel));
         }
 

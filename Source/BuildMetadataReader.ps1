@@ -36,9 +36,9 @@ function Build-NativeHelper([string]$source, [string]$name, [string[]]$compileOp
     }
 }
 
-Build-NativeHelper 'VectorScores.c' 'Duplicate.Simd.dll' @('/LD') @()
+Build-NativeHelper 'VectorScores.c' 'FrameTwins.Simd.dll' @('/LD') @()
 if (Test-Path -LiteralPath (Join-Path $ffInclude 'libavformat\avformat.h')) {
-    Build-NativeHelper 'MetadataReader.c' 'Duplicate.Metadata.exe' @("/I$ffInclude") @('/SUBSYSTEM:CONSOLE')
+    Build-NativeHelper 'MetadataReader.c' 'FrameTwins.Metadata.exe' @("/I$ffInclude") @('/SUBSYSTEM:CONSOLE')
 } else {
     Write-Output 'FFmpeg development headers are unavailable. The finder can use FFprobe directly.'
 }

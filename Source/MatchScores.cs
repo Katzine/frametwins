@@ -4,7 +4,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
-namespace Duplicate
+namespace FrameTwins
 {
     // The managed matcher remains authoritative for grouping, timing, thresholds
     // and deletion eligibility. The optional Rust library scores pinned pixels.
@@ -44,10 +44,10 @@ namespace Duplicate
             try
             {
                 var assembly = typeof(MatchScores).Assembly;
-                string path = Path.Combine(Path.GetDirectoryName(assembly.Location), "Duplicate.Match.dll");
+                string path = Path.Combine(Path.GetDirectoryName(assembly.Location), "FrameTwins.Match.dll");
                 // Bind only the matching binary produced by this build. Keep the
                 // file open for reading through the load to prevent replacement.
-                using (var expected = assembly.GetManifestResourceStream("Duplicate.Match.sha256"))
+                using (var expected = assembly.GetManifestResourceStream("FrameTwins.Match.sha256"))
                 {
                     if (expected == null || expected.Length != 32) return;
                     byte[] digest = new BinaryReader(expected).ReadBytes(32);

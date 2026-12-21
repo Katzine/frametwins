@@ -20,7 +20,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Forms = System.Windows.Forms;
 
-namespace Duplicate
+namespace FrameTwins
 {
     internal static class App
     {
@@ -61,7 +61,7 @@ namespace Duplicate
         private bool scannedSubfolders, changedScope;
         private ReviewPosition resuming;
 
-        public MainWindowController() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Duplicate Video Finder", "settings.xml")) {}
+        public MainWindowController() : this(DataPaths.Settings) {}
 
         public MainWindowController(string preferencesPath)
         {
@@ -71,6 +71,13 @@ namespace Duplicate
             Window = (Window)LoadView("MainWindow.xaml");
             var version = new Version(typeof(App).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>().Version);
             T("AppVersion").Text = "v" + version.ToString(version.Revision > 0 ? 4 : version.Build > 0 ? 3 : 2);
+            var support = (System.Windows.Documents.Hyperlink)Window.FindName("SupportLink");
+            support.RequestNavigate += delegate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+            {
+                e.Handled = true;
+                try { Process.Start(new ProcessStartInfo(support.NavigateUri.AbsoluteUri) { UseShellExecute = true }); }
+                catch (Exception ex) { ThemeDialogs.Notice(Window, support.NavigateUri.AbsoluteUri + "\n\n" + ex.Message, "Could not open Ko-fi"); }
+            };
             var workspace = (FrameworkElement)Window.Content;
             workspace.SizeChanged += delegate { Window.Tag = workspace.ActualHeight < 690 ? "Compact" : null; };
             Window.Resources.MergedDictionaries.Add((ResourceDictionary)LoadView("ThemedControls.xaml"));
@@ -117,6 +124,8 @@ namespace Duplicate
             loading = false;
             ApplyTheme();
             ApplyDeletePreference();
+            Get<CheckBox>("UseRecycleBin").Checked += DeletePreferenceChanged;
+            Get<CheckBox>("UseRecycleBin").Unchecked += DeletePreferenceChanged;
             Get<CheckBox>("ConfirmDeletions").Checked += DeletePreferenceChanged;
             Get<CheckBox>("ConfirmDeletions").Unchecked += DeletePreferenceChanged;
             Get<CheckBox>("DarkMode").Checked += ThemeChanged;
@@ -144,6 +153,7 @@ namespace Duplicate
         private Difference Filter { get { return (Difference)Math.Max(0, FilterPicker.SelectedIndex); } }
         private bool IsDark { get { return Get<CheckBox>("DarkMode").IsChecked == true; } }
         private bool ConfirmDeletions { get { return Get<CheckBox>("ConfirmDeletions").IsChecked != false; } }
+        private bool UseRecycleBin { get { return Get<CheckBox>("UseRecycleBin").IsChecked != false; } }
 
         // A different video or group can occupy the button before a double-click finishes.
         internal static void PreventRepeatedDelete(Button button)
@@ -160,15 +170,16 @@ namespace Duplicate
 
         private void ApplyDeletePreference()
         {
-            bool confirm = ConfirmDeletions;
+            bool confirm = ConfirmDeletions, recycle = UseRecycleBin;
             // Update realized and future cards without rebuilding the group or decoding previews.
-            Window.Resources["DeleteVideoLabel"] = confirm ? "Delete…" : "Delete";
-            Window.Resources["DeleteVideoHint"] = confirm ? "Review and permanently delete this video." :
-                "Permanently delete this video in one click, even if it is marked to keep.";
-            B("DeleteEntireGroup").Content = confirm ? "Delete entire group…" : "Delete entire group now";
-            B("DeleteEntireGroup").ToolTip = confirm ?
-                "Review and permanently delete every file in this group, including the video marked To keep." :
-                "Permanently delete every file in this group in one click, including To keep and saved choices.";
+            Window.Resources["DeleteVideoLabel"] = (recycle ? "Recycle" : "Delete") + (confirm ? "…" : "");
+            Window.Resources["DeleteVideoHint"] = (recycle ? "Move this video to the Recycle Bin" : "Permanently delete this video") +
+                (confirm ? " after confirmation." : " in one click, even if marked to keep.");
+            B("DeleteEntireGroup").Content = (recycle ? "Recycle entire group" : "Delete entire group") + (confirm ? "…" : " now");
+            B("DeleteEntireGroup").ToolTip = (recycle ? "Move this entire group to the Recycle Bin" : "Permanently delete this entire group") +
+                (confirm ? " after confirmation" : " in one click") + ", including To keep and saved choices.";
+            T("DeleteDestination").Visibility = recycle ? Visibility.Collapsed : Visibility.Visible;
+            T("InstantDeleteNotice").Text = recycle ? "One click recycles even saved choices." : "One click deletes even saved choices.";
             T("InstantDeleteNotice").Visibility = confirm ? Visibility.Collapsed : Visibility.Visible;
             if (CurrentGroup != null) UpdateBulkAction(CurrentGroup);
         }
@@ -221,6 +232,11 @@ namespace Duplicate
                     keeperPriority = KeeperPriority.Load(root);
                     keepers.Load(root);
                     Get<CheckBox>("ConfirmDeletions").IsChecked = (string)root.Attribute("confirmDeletions") != "false";
+                    // Existing profiles used direct deletion. New profiles and malformed values default to recycling.
+                    var bin = root.Attribute("useRecycleBin");
+                    Get<CheckBox>("UseRecycleBin").IsChecked = bin == null
+                        ? root.Name != "settings" || root.Attribute("theme") == null || root.Attribute("recursive") == null
+                        : bin.Value != "false";
                 }
             }
             catch (Exception ex) { T("Foot").Text = "Saved settings could not be loaded. " + ex.Message; }
@@ -239,6 +255,7 @@ namespace Duplicate
                 var settings = new XElement("settings",
                     new XAttribute("theme", IsDark ? "Dark" : "Light"),
                     new XAttribute("confirmDeletions", ConfirmDeletions),
+                    new XAttribute("useRecycleBin", UseRecycleBin),
                     new XAttribute("recursive", (Get<CheckBox>("Subfolders").IsChecked == true).ToString()),
                     preferredLocation == null ? null : new XAttribute("preferredLocation", preferredLocation),
                     keeperPriority.Settings(), roots.Select(p => new XElement("folder", p)), keepers.Settings());
@@ -385,6 +402,7 @@ namespace Duplicate
             bool idle = scan == null && !reviewBusy;
             Get<StackPanel>("Setup").IsEnabled = idle;
             Get<CheckBox>("ConfirmDeletions").IsEnabled = idle;
+            Get<CheckBox>("UseRecycleBin").IsEnabled = idle;
             B("ScanEmptyFolders").IsEnabled = idle && roots.Count > 0;
             B("RunButton").IsEnabled = !reviewBusy && (scan != null ? !scan.IsCancellationRequested : roots.Count != 0);
             B("EmptyAction").IsEnabled = idle;
@@ -398,7 +416,7 @@ namespace Duplicate
         private void ShowEmptyFolders()
         {
             if (closing || scan != null || reviewBusy || roots.Count == 0) return;
-            var removed = EmptyFoldersDialog.Show(Window, roots, Get<CheckBox>("Subfolders").IsChecked == true, emptiedByLastDeletion, ConfirmDeletions);
+            var removed = EmptyFoldersDialog.Show(Window, roots, Get<CheckBox>("Subfolders").IsChecked == true, emptiedByLastDeletion, ConfirmDeletions, UseRecycleBin);
             if (removed.Count == 0) return;
             var paths = new HashSet<string>(removed, StringComparer.OrdinalIgnoreCase);
             emptiedByLastDeletion.RemoveAll(paths.Contains);
@@ -1066,34 +1084,37 @@ namespace Duplicate
             VideoItem keeper = group.Files[leftIndex];
             List<VideoItem> targets = BulkTargets(group, keeper);
             int count = targets.Count;
+            bool recycle = UseRecycleBin;
             bool savedElsewhere = targets.Any(IsManuallyKept);
             T("BulkKeeper").Text = "Keep " + Path.GetFileName(keeper.Path);
             T("BulkKeeper").ToolTip = keeper.Path;
             string scope = group.Kind == "Exact" ? "These copies are byte-identical." :
                 group.Kind == "Excerpts" && ExcerptGroups.Source(group) != keeper && ExcerptGroups.Source(group).RepeatCount == 1 ?
-                "Only the selected clip stays. The longer source will be deleted." :
-                "This deletes everything under Compare with, including any unique footage or audio.";
+                "Only the selected clip stays. The longer source will be removed." :
+                "This removes everything under Compare with, including any unique footage or audio.";
             if (savedElsewhere) scope += " Includes files marked to keep elsewhere.";
             T("BulkScope").Text = scope;
             Button button = B("DeleteOthers");
-            button.Content = String.Format("Delete {0:N0} other {1} permanently", count, count == 1 ? "file" : "files") + (ConfirmDeletions ? "…" : "");
+            button.Content = String.Format(recycle ? "Recycle {0:N0} other {1}" : "Delete {0:N0} other {1} permanently",
+                count, count == 1 ? "file" : "files") + (ConfirmDeletions ? "…" : "");
             const int tooltipLimit = 8;
             ToolTipService.SetShowOnDisabled(button, true);
             button.ToolTip = changedScope ? T("ScopeWarning").Text :
-                "Keep\n" + keeper.Path + (ConfirmDeletions ? "\n\nPermanently delete after confirmation\n" : "\n\nPermanently delete in one click\n") +
+                "Keep\n" + keeper.Path + (recycle ? "\n\nMove to Recycle Bin" : "\n\nDelete permanently") +
+                (ConfirmDeletions ? " after confirmation\n" : " in one click\n") +
                 String.Join("\n", targets.Take(tooltipLimit).Select(f => f.Path)) +
                 (count > tooltipLimit ? String.Format("\n… and {0:N0} more", count - tooltipLimit) : "");
             button.IsEnabled = count > 0 && !changedScope;
             B("DeleteEntireGroup").IsEnabled = !changedScope;
         }
 
-        private string GroupDeleteQuestion(MatchGroup group, VideoItem keeper, List<VideoItem> files, bool entireGroup)
+        private string GroupDeleteQuestion(MatchGroup group, VideoItem keeper, List<VideoItem> files, bool entireGroup, bool recycle)
         {
-            var sections = new List<string> { entireGroup
-                ? String.Format("This permanently deletes all {0:N0} files in this group from disk, including the video marked To keep.", files.Count)
-                : files.Any(IsManuallyKept)
-                ? "You previously chose to keep a file in this list. Continuing permanently deletes every file under Compare with, including saved choices."
-                : "This permanently deletes every file under Compare with and leaves the video marked To keep." };
+            string target = entireGroup ? String.Format("all {0:N0} files in this group", files.Count) : "every file under Compare with";
+            string action = recycle ? "Move " + target + " to the Recycle Bin?" : "Permanently delete " + target + "?";
+            var sections = new List<string> { action + (entireGroup ? " This includes the video marked To keep." : " The video marked To keep stays.") };
+            if (files.Any(f => f != keeper && IsManuallyKept(f)))
+                sections.Add("You previously chose to keep a file in this list. Continuing also removes that saved copy.");
             if (group.MatchedBody != null)
                 sections.Add(Comparison.DifferenceLabel(group) + ". Check the marked sections before deleting.");
             else if (group.Kind == "Partial")
@@ -1109,9 +1130,9 @@ namespace Duplicate
             if (results.Groups.Any(g => g != group && g.Files.Any(f => paths.Contains(f.Path))))
                 sections.Add("Some of these files also appear in other match groups. Deleting them removes them from those groups too.");
 
-            sections.Add((entireGroup ? "Also deleting the video marked To keep\n" : "Keeping\n") + keeper.Path);
+            sections.Add((entireGroup ? "Also removing the video marked To keep\n" : "Keeping\n") + keeper.Path);
             foreach (var set in files.Where(f => f != keeper).GroupBy(IsManuallyKept))
-                sections.Add((set.Key ? "Deleting files marked to keep elsewhere" : "Deleting other files") + "\n" + String.Join("\n", set.Select(f => f.Path)));
+                sections.Add((set.Key ? "Removing files marked to keep elsewhere" : "Removing other files") + "\n" + String.Join("\n", set.Select(f => f.Path)));
             return String.Join("\n\n", sections);
         }
 
@@ -1122,37 +1143,39 @@ namespace Duplicate
             VideoItem keeper = group.Files[leftIndex];
             List<VideoItem> targets = entireGroup ? group.Files.ToList() : BulkTargets(group, keeper);
             if (targets.Count == 0) return;
+            bool recycle = UseRecycleBin;
             int index = Picker.SelectedIndex;
             reviewBusy = true;
             try
             {
                 if (ConfirmDeletions)
                 {
-                    string question = GroupDeleteQuestion(group, keeper, targets, entireGroup);
-                    if (entireGroup ? !ThemeDialogs.ConfirmDeleteEntireGroup(Window, question)
-                                    : !ThemeDialogs.ConfirmDeleteOthers(Window, question)) return;
+                    string question = GroupDeleteQuestion(group, keeper, targets, entireGroup, recycle);
+                    if (entireGroup ? !ThemeDialogs.ConfirmDeleteEntireGroup(Window, question, recycle)
+                                    : !ThemeDialogs.ConfirmDeleteOthers(Window, question, recycle)) return;
                 }
                 UpdateActions();
-                T("RunStatus").Text = entireGroup ? "Deleting entire group…" :
+                T("RunStatus").Text = recycle ? "Moving files to the Recycle Bin…" : entireGroup ? "Deleting entire group…" :
                     String.Format("Deleting {0:N0} other {1}…", targets.Count, targets.Count == 1 ? "file" : "files");
                 await ReleasePreviewFiles();
-                GroupDeleteResult outcome = await Task.Run(() => entireGroup ? Review.DeleteEntireGroup(group, targets) : Review.DeleteOtherCopies(group, keeper, targets));
+                GroupDeleteResult outcome = await Task.Run(() => entireGroup ? Review.DeleteEntireGroup(group, targets, recycle) : Review.DeleteOtherCopies(group, keeper, targets, recycle));
                 group = RemoveReviewedPaths(outcome.DeletedPaths, group);
-                string count = String.Format("Deleted {0:N0} of {1:N0}", outcome.DeletedPaths.Count, targets.Count);
+                string count = String.Format(recycle ? "Recycled {0:N0} of {1:N0}" : "Deleted {0:N0} of {1:N0}", outcome.DeletedPaths.Count, targets.Count);
                 T("RunStatus").Text = count + (entireGroup ? " files in this group" : " · kept " + Path.GetFileName(keeper.Path));
                 RefreshResults(index, group);
                 await CheckDeletedFileFolders(outcome.DeletedPaths);
                 if (outcome.Failures.Count != 0)
                 {
                     string summary = entireGroup ? count + " files in this group." : count + ".\n\nKept file:\n" + keeper.Path;
-                    ThemeDialogs.Notice(Window, summary + "\n\nFiles that could not be deleted:\n" + String.Join("\n\n", outcome.Failures), "Group deletion results");
+                    string errors = String.Join("\n\n", outcome.Failures);
+                    ThemeDialogs.Notice(Window, summary + "\n\n" + errors, recycle ? "Recycle Bin results" : "Group deletion results");
                 }
             }
             catch (Exception ex)
             {
-                T("RunStatus").Text = "Group deletion stopped";
+                T("RunStatus").Text = recycle ? "Recycling stopped" : "Group deletion stopped";
                 RefreshResults(index, group);
-                ThemeDialogs.Notice(Window, ex.Message, "Could not complete group deletion");
+                ThemeDialogs.Notice(Window, ex.Message, recycle ? "Could not move group to the Recycle Bin" : "Could not complete group deletion");
             }
             finally { reviewBusy = false; UpdateActions(); }
         }
@@ -1186,6 +1209,7 @@ namespace Duplicate
         {
             if (scan != null || reviewBusy || changedScope || group != CurrentGroup) return;
             bool move = action == FileAction.Move;
+            bool recycle = !move && UseRecycleBin;
             string destination = null;
             if (move)
             {
@@ -1197,7 +1221,8 @@ namespace Duplicate
             }
             else if (ConfirmDeletions)
             {
-                string question = "This will permanently delete the following file from disk:\n\n" + item.Path + "\n\nSize: " + FormatSize(item.Size);
+                string question = (recycle ? "Move this file to the Recycle Bin?" : "Permanently delete this file from disk?") +
+                    "\n\n" + item.Path + "\n\nSize: " + FormatSize(item.Size);
                 if (group.Kind == "Partial") question += "\n\nOnly part of these videos matches. Deleting this file also removes footage outside the shared section.";
                 else if (group.Kind == "Variant") question += "\n\nThis version may have different characters, costumes or footage outside the scene.";
                 else if (group.Kind == "Excerpts")
@@ -1207,18 +1232,18 @@ namespace Duplicate
                     else if (ExcerptGroups.CoverageNote(group, source, item) != null) question += "\n\nThis clip may contain footage outside the verified match.";
                 }
                 else if (group.Kind != "Exact") question += "\n\nThis is a visual match. Audio and edits may differ.";
-                if (!ThemeDialogs.ConfirmDelete(Window, question)) return;
+                if (!ThemeDialogs.ConfirmDelete(Window, question, recycle)) return;
             }
             reviewBusy = true;
             UpdateActions();
-            T("RunStatus").Text = move ? "Moving video…" : "Deleting video…";
+            T("RunStatus").Text = move ? "Moving video…" : recycle ? "Moving video to the Recycle Bin…" : "Deleting video…";
             int index = Picker.SelectedIndex;
             try
             {
                 await ReleasePreviewFiles();
-                await Task.Run(delegate { if (move) Review.MoveToFolder(group, item, destination); else Review.DeletePermanently(group, item); });
+                await Task.Run(delegate { if (move) Review.MoveToFolder(group, item, destination); else Review.Delete(group, item, recycle); });
                 group = RemoveReviewedPaths(new[] { item.Path }, group);
-                T("RunStatus").Text = move ? "Video moved" : "Video permanently deleted";
+                T("RunStatus").Text = move ? "Video moved" : recycle ? "Video moved to the Recycle Bin" : "Video permanently deleted";
                 RefreshResults(index, group);
                 if (!move) await CheckDeletedFileFolders(new[] { item.Path });
             }
@@ -1226,7 +1251,7 @@ namespace Duplicate
             {
                 T("RunStatus").Text = "File action stopped";
                 RefreshResults(index, group);
-                ThemeDialogs.Notice(Window, ex.Message, move ? "Could not move video" : "Could not delete video");
+                ThemeDialogs.Notice(Window, ex.Message, move ? "Could not move video" : recycle ? "Could not recycle video" : "Could not delete video");
             }
             finally { reviewBusy = false; UpdateActions(); }
         }
