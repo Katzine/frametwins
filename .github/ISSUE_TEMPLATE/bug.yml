@@ -10,9 +10,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: Duplicate version and Windows version
-      description: Look under Video finder in the sidebar for the app version.
-      placeholder: "1.50 on Windows 11 x64"
+      label: FrameTwins version and Windows version
+      description: Look under Duplicate video finder in the sidebar for the app version.
+      placeholder: "1.51 on Windows 11 x64"
     validations:
       required: true
   - type: textarea

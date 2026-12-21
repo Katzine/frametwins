@@ -25,7 +25,7 @@ nav,.brand,.nav-links,.repo,.edition,.actions,.primary,.guide,.review-head,.revi
 nav{height:82px;gap:40px}
 .brand{font-size:21px;letter-spacing:-.045em;font-weight:700;margin-right:auto;white-space:nowrap}
 .brand img{margin-right:11px}
-.brand span{color:#bdbbc9;font-weight:440;margin-left:.24em}
+
 .nav-links{gap:36px;color:#c4c3ce;font-size:15px;font-weight:500}
 .nav-links a:hover,.guide:hover,.text-link:hover,footer a:hover,summary:hover{color:var(--accent)}
 .repo{gap:9px;border:1px solid #3a3948;border-radius:9px;font-size:14px;padding:8px 16px;font-weight:600}
@@ -100,7 +100,7 @@ summary::-webkit-details-marker{display:none}
 summary:after{content:"+";color:var(--accent);position:absolute;right:3px;font-size:26px;font-weight:370}
 details[open] summary:after{content:"−"}
 details p{padding:0 30px 22px 0}
-footer{border-top:1px solid var(--rule);gap:28px;color:var(--dim);font-size:14px;padding-block:32px}
+footer{border-top:1px solid var(--rule);gap:20px;flex-wrap:wrap;color:var(--dim);font-size:14px;padding-block:32px}
 footer div{gap:10px;margin-right:auto;color:#cdcad9;font-weight:550}
 @media(max-width:1070px){
   .hero{grid-template-columns:46% 51%}
@@ -162,11 +162,11 @@ footer div{gap:10px;margin-right:auto;color:#cdcad9;font-weight:550}
   article,li{padding-left:43px}
   li:before{width:28px;height:28px}
   .features .icon{width:25px;height:25px}
-  footer{flex-wrap:wrap;gap:18px;font-size:13px}
+  footer{flex-wrap:wrap;gap:15px;font-size:13px}
   footer div{width:100%}
 }
 @media(max-width:385px){
-  .brand span{display:none}
+
   .actions{flex-direction:column}
   .fine{font-size:11px}
   .example{padding-inline:9px}

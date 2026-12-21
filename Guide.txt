@@ -1,8 +1,8 @@
-Duplicate — Video Finder 1.50
+FrameTwins — Duplicate Video Finder 1.51
 Copyright 2026 Katzine. PolyForm Noncommercial License 1.0.0
 https://polyformproject.org/licenses/noncommercial/1.0.0
 
-Open Duplicate.exe and add one or more folders. Choose Find duplicate videos
+Open FrameTwins.exe and add one or more folders. Choose Find duplicate videos
 to check for exact copies, re-encodes, scene variants and partial matches in one
 scan. Choose Find empty folders to review directories in the same locations.
 You can also drag folders from Explorer. Include subfolders is on by default.
@@ -238,7 +238,7 @@ Requirements and storage
 Runs on 64-bit Windows with .NET Framework 4.8. Visual comparison and previews
 use FFmpeg. For a Windows build see https://ffmpeg.org/download.html#build-windows
 Copy ffmpeg.exe, ffprobe.exe and any matching DLLs from its bin directory
-to a tools folder beside Duplicate.exe, or put the tools on PATH.
+to a tools folder beside FrameTwins.exe, or put the tools on PATH.
 Exact-copy checks also work without FFmpeg.
 
 Scan folder settings and cached video data are kept under %LOCALAPPDATA%\Duplicate Video Finder.
@@ -295,7 +295,7 @@ including WebM. The finder uses ffprobe directly for other formats and when the
 helper or compatible FFmpeg libraries are unavailable.
 
 The source is in the repository's Source folder at
-https://github.com/Katzine/duplicate-video-finder/tree/v1.50/Source
+https://github.com/Katzine/frametwins/tree/v1.51/Source
 Run Source\build.ps1 in PowerShell to rebuild the finder
 using the Windows .NET Framework compiler. Building the optional native helpers
 also requires the Visual C++ build tools and Windows SDK. The metadata helper

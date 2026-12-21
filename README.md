@@ -1,10 +1,10 @@
-# <img src="docs/mark.svg" width="34" alt=""> Duplicate Video Finder
+# <img src="docs/mark.svg" width="34" alt=""> FrameTwins
 
 <img src="docs/alpine.svg" width="320" align="right" alt="Sample scene from the interactive comparison">
 
 Find exact copies, resized or re-encoded videos, and short clips taken from longer recordings. Compare the same moment side by side, see where the cuts differ and decide which files to keep.
 
-**[Download v1.50 for Windows x64](https://github.com/Katzine/duplicate-video-finder/releases/download/v1.50/Duplicate-1.50-windows-x64.zip)** · [Try the interactive example](https://katzine.github.io/duplicate-video-finder/) · [Read the release notes](https://github.com/Katzine/duplicate-video-finder/releases/tag/v1.50)
+**[Download v1.51 for Windows x64](https://github.com/Katzine/frametwins/releases/download/v1.51/FrameTwins-1.51-windows-x64.zip)** · [Try the interactive example](https://katzine.github.io/frametwins/) · [Read the release notes](https://github.com/Katzine/frametwins/releases/tag/v1.51)
 
 Portable Windows desktop app. Free for noncommercial use. Scans run locally.
 
@@ -13,8 +13,8 @@ Portable Windows desktop app. Free for noncommercial use. Scans run locally.
 ## Getting started
 
 1. Extract the Windows ZIP into its own folder. Keep the EXEs, DLLs and configuration file together. You need **64-bit Windows** and **.NET Framework 4.8**.
-2. For previews and picture matching, get a [Windows build of FFmpeg](https://ffmpeg.org/download.html#build-windows). Copy the contents of its `bin` folder into a `tools` folder beside `Duplicate.exe`. Include `ffmpeg.exe`, `ffprobe.exe` and any accompanying DLLs. Skip this step if both tools are on PATH. Exact-copy matching works without FFmpeg.
-3. Open `Duplicate.exe`, drag in one or more folders and choose **Find duplicate videos**. An optional separate scan finds empty folders.
+2. For previews and picture matching, get a [Windows build of FFmpeg](https://ffmpeg.org/download.html#build-windows). Copy the contents of its `bin` folder into a `tools` folder beside `FrameTwins.exe`. Include `ffmpeg.exe`, `ffprobe.exe` and any accompanying DLLs. Skip this step if both tools are on PATH. Exact-copy matching works without FFmpeg.
+3. Open `FrameTwins.exe`, drag in one or more folders and choose **Find duplicate videos**. An optional separate scan finds empty folders.
 4. Use **Keep this copy** to change the suggestion or **Ignore this pair** to hide a false positive. Both choices are remembered. Export a CSV if you want to review the results later.
 
 > [!WARNING]
@@ -30,17 +30,17 @@ Portable Windows desktop app. Free for noncommercial use. Scans run locally.
 
 Use **To keep priority** to reorder bitrate, preferred location, resolution, frame rate, length and file size. You can always override the automatic choice. The app stores preferences, scan reports and cached comparisons in `%LOCALAPPDATA%\Duplicate Video Finder`.
 
-See the [full guide](Guide.txt) for matching limitations, caching and file actions.
+Visit the [FrameTwins wiki](https://github.com/Katzine/frametwins/wiki) for setup and troubleshooting. See the [full guide](Guide.txt) for matching limitations, caching and file actions.
 
 ## Verify the download
 
-The Windows binaries are unsigned. Compare the SHA-256 of the ZIP with the [published checksum](https://github.com/Katzine/duplicate-video-finder/releases/download/v1.50/Duplicate-1.50-windows-x64.zip.sha256).
+The Windows binaries are unsigned. Compare the SHA-256 of the ZIP with the [published checksum](https://github.com/Katzine/frametwins/releases/download/v1.51/FrameTwins-1.51-windows-x64.zip.sha256).
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Duplicate-1.50-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\FrameTwins-1.51-windows-x64.zip
 ```
 
-The checksum identifies the published archive. You can also inspect the [source for v1.50](https://github.com/Katzine/duplicate-video-finder/tree/v1.50/Source) and build your own copy.
+The checksum identifies the published archive. You can also inspect the [source for v1.51](https://github.com/Katzine/frametwins/tree/v1.51/Source) and build your own copy.
 
 ## Build from source
 
@@ -50,7 +50,7 @@ From the repository root in PowerShell on Windows x64 with .NET Framework 4.8, r
 .\Source\build.ps1 -OutputDirectory .\build
 ```
 
-The script uses the Windows .NET Framework C# compiler and writes `build\Duplicate.exe`. The managed matcher works without the optional native helpers.
+The script uses the Windows .NET Framework C# compiler and writes `build\FrameTwins.exe`. The managed matcher works without the optional native helpers.
 
 - To build the Rust matcher, install the x64 MSVC Rust toolchain with its linker and have `rustc.exe` on PATH, or pass `-RustCompiler` with its full path. The source is in [MatchScores.rs](Source/MatchScores.rs) and [PictureScores.rs](Source/PictureScores.rs).
 - To reuse the release matcher, pass `-VerifiedMatcher` with the path to the extracted `Duplicate.Match.dll`. The script verifies that DLL and the two Rust source files.
@@ -58,12 +58,11 @@ The script uses the Windows .NET Framework C# compiler and writes `build\Duplica
 
 ## Help and feedback
 
-- [Ask a question](https://github.com/Katzine/duplicate-video-finder/discussions/categories/q-a) or [share an idea](https://github.com/Katzine/duplicate-video-finder/discussions/categories/ideas) in Discussions.
-- [Report a bug](https://github.com/Katzine/duplicate-video-finder/issues/new/choose) with your version, the steps you took and what happened. Remove private paths and personal details first.
+- [Ask a question](https://github.com/Katzine/frametwins/discussions/categories/q-a) or [share an idea](https://github.com/Katzine/frametwins/discussions/categories/ideas) in Discussions.
+- [Report a bug](https://github.com/Katzine/frametwins/issues/new/choose) with your version, the steps you took and what happened. Remove private paths and personal details first.
 
 Pull requests are closed. Please share your experience with the app through Issues or Discussions.
 
 ## License
 
 Copyright © 2026 Katzine. The application, source and project page are available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). FFmpeg is distributed separately under its own terms.
-

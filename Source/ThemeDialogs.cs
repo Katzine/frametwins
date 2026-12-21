@@ -85,7 +85,7 @@ namespace Duplicate
         {
             var dialog = new Window
             {
-                Title = title, Owner = owner, ShowInTaskbar = false,
+                Title = title + " — FrameTwins", Owner = owner, ShowInTaskbar = false,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 FontFamily = owner.FontFamily, UseLayoutRounding = true,
                 Width = expanded ? 660 : 530, Height = expanded ? 400 : 245,

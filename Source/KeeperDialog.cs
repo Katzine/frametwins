@@ -14,7 +14,7 @@ namespace Duplicate
         {
             var dialog = new Window
             {
-                Title = "Saved choices", Owner = owner, ShowInTaskbar = false,
+                Title = "Saved choices — FrameTwins", Owner = owner, ShowInTaskbar = false,
                 Width = 700, Height = 465, MinWidth = 390, MinHeight = 335,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 FontFamily = owner.FontFamily, FontSize = 14, UseLayoutRounding = true
@@ -28,7 +28,7 @@ namespace Duplicate
             var panel = new DockPanel { Margin = new Thickness(16) };
             var caption = new TextBlock
             {
-                Text = "The app remembers your choice for each group. If you delete the other files in a group, it asks before removing a video you chose to keep elsewhere.",
+                Text = "FrameTwins remembers your choice for each group. Turning off Confirm deletions also skips warnings for files marked to keep elsewhere.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
             };
             DockPanel.SetDock(caption, Dock.Top);

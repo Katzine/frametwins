@@ -1234,7 +1234,7 @@ namespace Duplicate
         private void Export()
         {
             if (!visibleGroups.Any()) return;
-            var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV files (*.csv)|*.csv", FileName = "Duplicate video matches.csv", DefaultExt = ".csv" };
+            var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV files (*.csv)|*.csv", Title = "Export matches — FrameTwins", FileName = "FrameTwins matches.csv", DefaultExt = ".csv" };
             if (dialog.ShowDialog(Window) != true) return;
             try { Review.ExportCsv(dialog.FileName, visibleGroups); T("RunStatus").Text = "CSV exported"; }
             catch (Exception ex) { ThemeDialogs.Notice(Window, ex.Message, "Could not export CSV"); }

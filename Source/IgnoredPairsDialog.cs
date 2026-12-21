@@ -13,7 +13,7 @@ namespace Duplicate
         {
             var dialog = new Window
             {
-                Title = "Ignored pairs", Owner = owner, ShowInTaskbar = false,
+                Title = "Ignored pairs — FrameTwins", Owner = owner, ShowInTaskbar = false,
                 Width = 720, Height = 435, MinWidth = 350, MinHeight = 200,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 FontFamily = owner.FontFamily, FontSize = 14, UseLayoutRounding = true

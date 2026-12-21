@@ -5,7 +5,7 @@ $output = [System.IO.Path]::GetFullPath($OutputDirectory)
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $compiler = Join-Path $framework 'csc.exe'
 $refs = @('System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Security.dll', 'System.Xml.dll', 'System.Xml.Linq.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll', 'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll')
-$options = @('/nologo', '/target:winexe', '/platform:x64', '/langversion:5', '/optimize+', '/utf8output', "/out:$(Join-Path $output 'Duplicate.exe')", "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')", "/win32icon:$(Join-Path $PSScriptRoot 'Duplicate.ico')")
+$options = @('/nologo', '/target:winexe', '/platform:x64', '/langversion:5', '/optimize+', '/utf8output', "/out:$(Join-Path $output 'FrameTwins.exe')", "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')", "/win32icon:$(Join-Path $PSScriptRoot 'Duplicate.ico')")
 $options += $refs | ForEach-Object { "/reference:$(Join-Path $framework $_)" }
 $options += @('MainWindow.xaml','VideoCard.xaml','ComparisonRow.xaml','EmptyFoldersDialog.xaml','ThemedControls.xaml','Dark.xaml','Light.xaml') | ForEach-Object { "/resource:$(Join-Path $PSScriptRoot $_),$_" }
 $options += Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | ForEach-Object FullName
@@ -67,6 +67,6 @@ try {
 } finally {
     foreach ($suffix in '.sha256','.dll','.dll.lib','.dll.exp','.pdb') { [IO.File]::Delete($stem + $suffix) }
 }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'App.config') -Destination (Join-Path $output 'Duplicate.exe.config') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'App.config') -Destination (Join-Path $output 'FrameTwins.exe.config') -Force
 & (Join-Path $PSScriptRoot 'BuildMetadataReader.ps1') -OutputDirectory $output
-Write-Output (Join-Path $output 'Duplicate.exe')
+Write-Output (Join-Path $output 'FrameTwins.exe')
