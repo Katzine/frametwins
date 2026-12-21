@@ -1,0 +1,12 @@
+/build/
+/Duplicate.exe*
+/Duplicate.*.dll
+/Duplicate.Metadata.exe
+.vs/
+*.pdb
+*.obj
+*.zip
+*.csv
+*.log
+Thumbs.db
+Desktop.ini

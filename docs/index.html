@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101016">
+  <title>Duplicate Video Finder — Compare and clean up videos on Windows</title>
+  <meta name="description" content="Find duplicate videos, re-encoded copies and excerpts from longer recordings. Compare quality and choose the copy to keep. Portable app for Windows x64.">
+  <link rel="canonical" href="https://katzine.github.io/duplicate-video-finder/">
+  <link rel="icon" type="image/svg+xml" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="review.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M2 18V6q0-2 2-2h6l2.5 3H20q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20"/></symbol>
+  <symbol id="frames" viewBox="0 0 24 24"><rect x="2" y="4" width="15" height="12" rx="2"/><path d="m8 8 3 2-3 2ZM7 16v2q0 2 2 2h11q2 0 2-2v-8q0-2-2-2h-3"/></symbol>
+  <symbol id="rank" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h6m5-1 3 3 5-6"/></symbol>
+  <symbol id="windows" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="#main"><img src="mark.svg" width="36" height="36" alt="">Duplicate<span>Video Finder</span></a>
+    <div class="nav-links">
+      <a href="#how">How it works</a><a href="#setup">Setup</a><a href="#faq">FAQ</a>
+    </div>
+    <a class="repo" href="https://github.com/Katzine/duplicate-video-finder">GitHub <svg class="icon diagonal" aria-hidden="true"><use href="#arrow"/></svg></a>
+  </nav>
+</header>
+<main id="main">
+  <div class="hero wrap">
+    <div class="intro">
+      <div class="edition"><span>v1.50</span> Windows x64</div>
+      <h1>Find duplicates.<br><em>Keep the best.</em></h1>
+      <p>Spot identical videos, re-encoded copies and short clips from longer recordings. Compare them side by side and choose what stays.</p>
+      <div class="actions">
+        <a class="primary" href="https://github.com/Katzine/duplicate-video-finder/releases/download/v1.50/Duplicate-1.50-windows-x64.zip"><svg class="icon" aria-hidden="true"><use href="#windows"/></svg>Download for Windows</a>
+        <a class="guide" href="#setup">Setup guide<svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+      <div class="fine">Portable ZIP <b>·</b> 447 KiB <b>·</b> Free for noncommercial use</div>
+    </div>
+    <section class="example" aria-label="Interactive example of a match review">
+      <div class="review-head">
+        <div><svg class="icon" aria-hidden="true"><use href="#frames"/></svg><h2>Match review</h2></div>
+        <div class="controls" hidden>
+          <span id="count">1 / 3</span>
+          <button id="prev" aria-label="Previous example"><svg class="icon back"><use href="#chevron"/></svg></button>
+          <button id="next" aria-label="Next example"><svg class="icon"><use href="#chevron"/></svg></button>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="copy chosen">
+          <div class="still"><img src="alpine.svg" width="1280" height="720" alt="Sunset on a mountain lake"><span class="duration">04:12</span></div>
+          <div class="description">
+            <h3>Alpine lake.mp4</h3><p>4K <b>·</b> 24.8 Mb/s</p>
+            <span class="keep"><svg class="icon" aria-hidden="true"><use href="#check"/></svg>To keep</span>
+          </div>
+        </div>
+        <div class="copy">
+          <div class="still"><img class="grade" src="alpine.svg" width="1280" height="720" alt="The same lake in a shorter cut"><span class="duration">00:48</span></div>
+          <div class="description">
+            <h3>Lake clip.mov</h3><p>1080p <b>·</b> 8.2 Mb/s</p>
+            <button id="choose" disabled>Keep this copy</button>
+          </div>
+        </div>
+      </div>
+      <div class="overlap">
+        <div><strong id="kind">Shared footage</strong><span id="timestamps">01:26 – 02:14</span></div>
+        <div class="timeline" aria-hidden="true"><span></span></div>
+        <p id="explanation">All 48 seconds of the clip appear in the longer video.</p>
+      </div>
+      <span class="sr" role="status" id="announce"></span>
+    </section>
+  </div>
+  <section id="how" class="wrap block">
+    <h2>How it works</h2>
+    <div class="features">
+      <article><svg class="icon" aria-hidden="true"><use href="#folder"/></svg>
+        <h3>Scan your folders</h3>
+        <p>Drag in folders from different drives. One scan checks for exact copies, different encodings and footage shared across files.</p>
+      </article>
+      <article><svg class="icon" aria-hidden="true"><use href="#frames"/></svg>
+        <h3>Compare the same moment</h3>
+        <p>See where a clip fits in a longer recording. Review matching scenes together and check what each version adds or leaves out.</p>
+      </article>
+      <article><svg class="icon" aria-hidden="true"><use href="#rank"/></svg>
+        <h3>Choose what to keep</h3>
+        <p>Rank copies by bitrate, length, preferred folder and more. Override the suggestion with one click. Duplicate remembers your choice.</p>
+      </article>
+    </div>
+  </section>
+  <section id="setup" class="wrap block split">
+    <div>
+      <h2>Set up on Windows</h2>
+      <p>Windows x64 with .NET Framework 4.8</p>
+      <a class="text-link" href="https://github.com/Katzine/duplicate-video-finder/releases/tag/v1.50">Release notes &amp; checksum <svg class="icon diagonal" aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <ol>
+      <li><h3>Extract the ZIP</h3><p><a href="https://github.com/Katzine/duplicate-video-finder/releases/download/v1.50/Duplicate-1.50-windows-x64.zip">Download v1.50</a> and extract all files into one folder. The app is portable and unsigned. You can also <a href="https://github.com/Katzine/duplicate-video-finder/tree/v1.50#build-from-source">build it from source</a>.</p></li>
+      <li><h3>Add FFmpeg for visual matches</h3><p>Get a <a href="https://ffmpeg.org/download.html#build-windows">Windows build of FFmpeg</a>. Copy the contents of its <code>bin</code> folder, including <code>ffmpeg.exe</code> and <code>ffprobe.exe</code>, into a <code>tools</code> folder beside <code>Duplicate.exe</code>. You can skip this if both tools are on PATH. Exact matching works without them.</p></li>
+      <li><h3>Run your first scan</h3><p>Open <code>Duplicate.exe</code>, add a folder and select <strong>Find duplicate videos</strong>. Play the files and check edits, audio and subtitles before deleting.</p></li>
+    </ol>
+  </section>
+  <section id="faq" class="wrap block split">
+    <h2>Common questions</h2>
+    <div class="questions">
+      <details><summary>Does a scan delete anything?</summary><p>No. Scanning and choosing a copy leave your videos in place. Delete actions bypass the Recycle Bin. Confirmations are on by default. Turning off <strong>Confirm deletions</strong> lets you remove videos and empty folders immediately, even if you marked a copy to keep elsewhere. Deleting an entire group also removes the copy marked <strong>To keep</strong>.</p></details>
+      <details><summary>How reliable are visual matches?</summary><p>Exact copies are checked with SHA-256. Visual matches compare pictures and motion. The scanner checks beyond shared intros and outros, but similar scenes can still contain different footage or audio. Review the time ranges and play both files.</p></details>
+      <details><summary>Where does my data go?</summary><p>The app processes videos on your PC. It saves settings, scan reports and cached comparisons under <code>%LOCALAPPDATA%\Duplicate Video Finder</code>. You can export the results as a CSV file.</p></details>
+      <details><summary>Can I hide a match or clean up empty folders?</summary><p><strong>Ignore this pair</strong> hides that comparison across scans. Restore it from <strong>Ignored pairs</strong>. After cleanup, choose <strong>Find empty folders</strong> to review any directories left behind.</p></details>
+      <details><summary>Can I use Duplicate for work?</summary><p>This release is for noncommercial use. The <a href="https://github.com/Katzine/duplicate-video-finder/blob/main/LICENSE.md">PolyForm Noncommercial License</a> lists permitted uses, including specific educational and nonprofit uses.</p></details>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><div><img src="mark.svg" width="24" height="24" alt="">Duplicate Video Finder</div>
+  <a href="https://github.com/Katzine/duplicate-video-finder/blob/main/LICENSE.md">License</a>
+  <a href="https://github.com/Katzine/duplicate-video-finder/tree/v1.50/Source">Source code</a><a href="https://github.com/Katzine/duplicate-video-finder/releases">Releases</a>
+  <a href="#main">Back to top ↑</a>
+</footer>
+</body>
+</html>

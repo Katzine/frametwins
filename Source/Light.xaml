@@ -1,0 +1,85 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="WindowBg" Color="#F4F6FB"/>
+  <SolidColorBrush x:Key="RailBg" Color="#E8EEFA"/>
+  <SolidColorBrush x:Key="SurfaceBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="EmptyBg" Color="#FBFCFF"/>
+  <SolidColorBrush x:Key="ControlBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="BorderTone" Color="#CCD5E5"/>
+  <SolidColorBrush x:Key="TextMain" Color="#17233F"/>
+  <SolidColorBrush x:Key="TextMuted" Color="#50607A"/>
+  <SolidColorBrush x:Key="HoverBg" Color="#EDF1FF"/>
+  <SolidColorBrush x:Key="SelectedBg" Color="#DEE6FF"/>
+  <SolidColorBrush x:Key="Accent" Color="#423BC1"/>
+  <SolidColorBrush x:Key="ScrollThumb" Color="#737F9B"/>
+  <SolidColorBrush x:Key="ScrollTrack" Color="#E4EAF5"/>
+  <SolidColorBrush x:Key="Danger" Color="#B2223B"/>
+  <SolidColorBrush x:Key="IllustrationBack" Color="#F1F4FF"/>
+  <SolidColorBrush x:Key="IllustrationFront" Color="#E0E6FF"/>
+  <SolidColorBrush x:Key="IllustrationStroke" Color="#6059DA"/>
+
+  <SolidColorBrush x:Key="RailHint" Color="#445472"/>
+  <SolidColorBrush x:Key="RailFolder" Color="#182743"/>
+  <SolidColorBrush x:Key="RailButtonText" Color="#263857"/>
+  <SolidColorBrush x:Key="RailButtonBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="RailButtonBorder" Color="#BECBE2"/>
+  <SolidColorBrush x:Key="RailText" Color="#203151"/>
+  <SolidColorBrush x:Key="RailSelected" Color="#DDE5FF"/>
+  <SolidColorBrush x:Key="RailFocus" Color="#4741C3"/>
+  <SolidColorBrush x:Key="LogoBg" Color="#4F46DA"/>
+  <SolidColorBrush x:Key="LogoInk" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="RailTitle" Color="#152140"/>
+  <SolidColorBrush x:Key="RailSubtitle" Color="#465779"/>
+  <SolidColorBrush x:Key="RailAccent" Color="#443BC3"/>
+  <SolidColorBrush x:Key="RailDivider" Color="#C5D1E7"/>
+  <SolidColorBrush x:Key="RailMoon" Color="#495578"/>
+  <SolidColorBrush x:Key="SwitchTrack" Color="#73819F"/>
+  <SolidColorBrush x:Key="SwitchThumb" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="SwitchOnThumb" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="RailHover" Color="#DCE4F7"/>
+  <SolidColorBrush x:Key="RailStatus" Color="#374866"/>
+  <SolidColorBrush x:Key="ScanTrack" Color="#C3CEE7"/>
+  <SolidColorBrush x:Key="PrimaryBg" Color="#4F46DA"/>
+  <SolidColorBrush x:Key="PrimaryText" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="RailOption" Color="#243453"/>
+  <SolidColorBrush x:Key="PriorityBg" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="PreviewBg" Color="#E6ECF6"/>
+  <SolidColorBrush x:Key="PreviewText" Color="#445572"/>
+  <SolidColorBrush x:Key="PriorityHighlight" Color="#342BA9"/>
+  <SolidColorBrush x:Key="PriorityHover" Color="#EFF3FF"/>
+  <SolidColorBrush x:Key="ButtonOverlay" Color="#162B75"/>
+  <SolidColorBrush x:Key="ButtonFocus" Color="#202B78"/>
+  <sys:Double x:Key="DisabledButtonOpacity">0.67</sys:Double>
+  <sys:Double x:Key="DisabledPickerOpacity">0.67</sys:Double>
+  <Style x:Key="OptionCheck" TargetType="CheckBox">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Grid Background="Transparent">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border x:Name="Box" Width="15" Height="15" CornerRadius="3" BorderThickness="1"
+                    Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource SwitchTrack}" VerticalAlignment="Center">
+              <Path x:Name="Tick" Visibility="Hidden" Data="M 0,4 L 3,7 L 9,0" Stroke="{DynamicResource PrimaryText}"
+                    StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ContentPresenter Grid.Column="1" Margin="6,0,0,0" RecognizesAccessKey="True"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="{DynamicResource PrimaryBg}"/>
+              <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource PrimaryBg}"/>
+              <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource ButtonFocus}"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value="0.5"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

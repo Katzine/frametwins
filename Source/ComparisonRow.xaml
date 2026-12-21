@@ -1,0 +1,41 @@
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Background="{DynamicResource SurfaceBg}" BorderBrush="{DynamicResource BorderTone}"
+        BorderThickness="1" CornerRadius="8" Margin="0,0,1,7" Padding="11,8">
+  <StackPanel>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Border Width="88" Height="54" Background="{DynamicResource PreviewBg}" CornerRadius="4" ClipToBounds="True">
+        <Grid>
+          <TextBlock x:Name="ImageStatus" Text="Loading…" FontSize="10" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource PreviewText}"/>
+          <Image x:Name="Frame" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Grid>
+      </Border>
+      <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+        <TextBlock x:Name="FileName" Foreground="{DynamicResource TextMain}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        <TextBox x:Name="FilePath" IsReadOnly="True" Foreground="{DynamicResource TextMuted}" Background="Transparent"
+                 BorderThickness="0" Padding="0" FontSize="11" TextWrapping="Wrap" MaxHeight="31" VerticalScrollBarVisibility="Hidden"
+                 ToolTip="{Binding RelativeSource={RelativeSource Self}, Path=Text}"/>
+      </StackPanel>
+    </Grid>
+    <UniformGrid x:Name="Details" Columns="3" Margin="0,4,0,0"/>
+    <TextBlock x:Name="RankReason" Foreground="{DynamicResource TextMain}" FontSize="12"
+               TextWrapping="Wrap" Margin="0,3,0,0"/>
+    <TextBlock x:Name="OverlapRange" Foreground="{DynamicResource Accent}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+    <TextBlock x:Name="ReviewNote" Foreground="{DynamicResource TextMain}" FontSize="12" FontWeight="SemiBold"
+               TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,0"/>
+    <WrapPanel Margin="0,5,0,0">
+      <Button x:Name="MakeFirst" Content="Keep this copy" Margin="0,0,4,2" Foreground="{DynamicResource Accent}"
+              ToolTip="Choose this file as the video to keep"/>
+      <Button x:Name="IgnorePair" Content="Ignore this pair" Margin="0,0,4,2"
+              ToolTip="Hide this match with the video marked To keep and remember it for future scans"/>
+      <Button x:Name="ReviewChoice" Content="Saved choice…" Margin="0,0,4,2" Visibility="Collapsed"
+              Style="{DynamicResource Action}" Padding="7,3" ToolTip="Review saved choices for this file"/>
+      <Button x:Name="Open" Content="Play" Margin="0,0,4,2" ToolTip="Play this video"/>
+      <Button x:Name="Reveal" Content="Show in folder" Margin="0,0,4,2"/>
+      <Button x:Name="Move" Content="Move…" Margin="0,0,4,2" ToolTip="Move this video to another folder"/>
+      <Button x:Name="Delete" Content="{DynamicResource DeleteVideoLabel}" Margin="0,0,0,2" Foreground="{DynamicResource Danger}"
+              ToolTip="{DynamicResource DeleteVideoHint}"/>
+    </WrapPanel>
+  </StackPanel>
+</Border>

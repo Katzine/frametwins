@@ -1,0 +1,307 @@
+Duplicate — Video Finder 1.50
+Copyright 2026 Katzine. PolyForm Noncommercial License 1.0.0
+https://polyformproject.org/licenses/noncommercial/1.0.0
+
+Open Duplicate.exe and add one or more folders. Choose Find duplicate videos
+to check for exact copies, re-encodes, scene variants and partial matches in one
+scan. Choose Find empty folders to review directories in the same locations.
+You can also drag folders from Explorer. Include subfolders is on by default.
+Use the Dark mode switch near the bottom of the sidebar to change the appearance.
+The finder opens in dark mode by default and remembers your choice.
+It also remembers the main window's position on close and restores it on the
+next launch. If the previous display is disconnected, it opens on an available display.
+
+Exact copies
+The finder compares file sizes, then verifies same-size candidates with SHA-256.
+Additional hard links to the same file do not count as extra copies.
+
+Visual matches
+For videos of nearly equal duration, the finder compares five frames to find resized
+or re-encoded copies. For candidates from 3 seconds to 24 hours long, it checks
+the timeline between samples. This can reveal different main footage even when
+all five samples fall in the same opening and closing titles.
+It also compares movement and shot framing across full-length
+versions. When the action lines up across different characters or costumes, the
+versions appear together in one “Similar scene” group. The previews show the
+corresponding moment in each version. A visual match compares pictures only.
+For related short clips, the finder checks movement and cuts across the
+common timeline of every pair before showing them together. The displayed
+range excludes extra footage at either end. Original matches remain available
+when an ignored pair or a removed file splits the group.
+Check audio, subtitles and edits before choosing a copy to keep.
+If FFmpeg cannot decode a VP8 frame after a seek, the finder retries the same
+timestamp by reading from the beginning. Scan notes identify any sample that
+still fails. Exact copies can be verified even when their video cannot play.
+For dark scenes, the finder checks the shapes visible against the background and
+how they change between samples. A shared dark background alone is insufficient
+for a visual match. Extremely dark clips with little visible detail may be missed.
+For uncertain short scenes, the finder checks the timing against other active
+frames in both videos. It compares the pictures and movement in finer detail
+before dropping a match that a brief blackout may have caused.
+
+Partial matches
+The same scan looks for continuous shared footage at different positions in videos.
+It filters common openings and closings and checks for a shared scene elsewhere,
+even when that scene is shorter than the titles. A segment covering an entire
+trimmed clip still qualifies. An opening may include a fading studio card,
+a still title, or a brief cutaway between matching sections. Different edits
+can place the same title animation at different times. The finder checks the
+card and the footage after it before treating that animation as a shared scene.
+For a short animation after a shared card, an inconclusive check can trigger
+a closer comparison of four five-second passages later in both videos. This
+uses cached samples and keeps independent matches elsewhere in the videos.
+If an opening and the following scene run together, a distinct cut in both
+videos lets the finder check the next shot on its own.
+When videos share a closing animation, the finder follows it into the logo or
+fade and checks several earlier passages for different footage. This also works
+when an editor changes the tint or brightness or leaves a longer black screen
+at the end. A shared scene earlier in the videos can still appear for review.
+If the only match is a short passage near both endings, the finder checks
+for lines of text scrolling up throughout that passage in both copies.
+Different names later in the credits do not make this a shared scene.
+The previews sample corresponding positions inside the detected section. Each
+card lists its own approximate start and end time, estimated from four samples per
+second. When three or more videos share the same stretch, the finder groups them
+together and shows its time range in each file. When several clips come from
+the same source video, the finder shows that source once and lists its clips
+under Compare with. Each clip has its own range in the source, including when
+two cuts overlap each other. When two stretches of a scene line up at the same
+offset, the finder can count them together after checking motion between them.
+It shows both ranges separately and excludes the gap from the matched duration.
+If the timing is uncertain, the finder can compare motion at the original frame
+rate during a short gap and just before and after it. This can group a clip for
+review without confirming that the source contains the whole clip.
+
+When a short match leaves a clip outside its source group, the finder checks
+picture changes throughout the clip at nearby timings. If the movement lines
+up, the clip appears with the other excerpts. Its original match times and
+any warnings about extra footage stay visible.
+
+Overlapping scenes can bring different edits and their clips into one group.
+Each comparison names its matching file and shows both timestamps. A clip may
+match a different member from the one you selected to keep. Check the ranges
+and any differences before deleting files. Grouping alone never verifies that
+the selected video contains every other clip.
+
+The finder also checks for scenes that continue past a fade or cut.
+When the samples disagree on timing, color or movement, the finder can compare
+every presented frame in the clip with one continuous section of the source.
+This check allows a consistent color conversion, fewer frames per second, or
+the same frames repeated at a higher rate. Fades, crossfades and centered zoom
+transitions count as the same content when the scanner can trace their frames
+to the matching shots. It also checks for differently timed fades between
+the same two opening stills, a short black ending after a shared cut to black,
+and brief repeats of the first or last picture. An isolated interpolated frame
+must agree with both neighboring pictures and preserve their order.
+Compare with shows detected transitions and their time ranges. The scan and
+CSV export include these notes. The finder checks the complete picture sequence
+before treating a clip as a covered excerpt. Review notes flag unverified edits.
+For a same-frame-rate excerpt with a strong initial match, the finder can
+check one brightness and contrast adjustment across the whole clip. It
+requires one continuous alignment and checks every video frame, including
+any final fade to black. The comparison shows the adjustment and fade times.
+Check the audio and resolution before deleting a shorter version.
+For VP8 WebM clips, the finder can double-check millisecond rounding at the
+start and up to 100 ms of trailing audio. It requires a complete decode and a
+continuous packet timeline. These checks verify video coverage only. Scan notes
+combine repeated warnings for the same pair, position and cause.
+For H.264 MP4 clips with only the final two timestamps reversed, the finder can
+check picture order against the compressed stream. It requires one unambiguous
+alignment, an independent decode and a full-resolution check of every picture.
+Only a verified repeat in the longer source can explain an extra frame at the
+end. Other timing errors or unexplained edits can prevent verification.
+These checks leave the original timestamps and files unchanged.
+In dark sections it checks whether edges and local movement line up across the two
+videos. This helps distinguish different subjects against the same dark backdrop.
+The rest of either video can be different. Review the whole file before deleting it.
+The standard partial comparison looks for at least three seconds of moving
+footage if either file is 30 seconds or shorter, and six seconds otherwise.
+For short scenes with different tints or exposure, the finder also checks the
+layout of the picture and whether small movements line up over time. A still
+image or a change in brightness alone cannot establish that match. Very short,
+nearly featureless or speed-changed sections may be missed. Files over 24 hours
+still receive the full-video comparison.
+
+Partial matches can also group costume or character variations when the same
+action appears inside a longer recording. The time range under each video
+shows the shared section. A shared set can yield separate groups when the
+action differs. Changes in timing, camera angles or staging can also keep
+versions apart.
+
+When the same two videos share several sections, the finder lists the ranges
+together. Each interval remains separate in the CSV. The finder never adds
+up separate matches to infer that a video is covered from start to finish.
+A larger scene group can also contain one of the same files.
+
+Reviewing files
+Use the group selector or arrows to browse groups. To keep automatically selects
+the longer source in a group of excerpts unless it repeats the same sequence.
+For other groups, the priority list
+under Preferred location determines which copy to keep. Select a row and move
+it up or down. The first priority wins, and the next breaks a tie. The default
+order is bitrate, preferred location, resolution, frame rate, video length and
+file size. Higher values win. When comparing video length, copies up to one
+second shorter than the longest remaining copy tie with it. The next priority
+then decides. The Duration differs filter and highlighting use the same
+one-second threshold. The finder still uses precise times when matching.
+The To keep heading shows the priority that decided the result.
+Two edits with different intros can tie on video length when their main
+footage lines up. The finder checks pictures and movement across the video
+and inspects the longer copy's opening and any extra ending at its original
+frame rate. If a brief shot appears to change in only one copy, the finder
+checks both videos around that moment at their original frame rates. A cut
+in just one copy or an incomplete check restores the usual length rule.
+The comparison shows the estimated intro and ending times. Check these
+sections and the audio before deleting. A length tie does not establish
+that every frame is the same. Unverified times mark sections to review.
+When a video repeats one complete sequence, Video length counts it once.
+For instance, a 120-second video made of four identical passes ranks as 30
+seconds. Copies close to a full pass can compete with a looping source under
+your priority order. The card still shows the full playback duration and
+lists the length used for ranking. This check compares pictures only. Review
+the audio before deleting. Uncertain matches retain the full playback length.
+Each row under Compare with explains why another video was chosen. When the
+scanner checks a possible loop and finds different pictures, irregular timing
+or an incomplete decode, the card explains why the full length was used.
+Resolution uses pixel count. Ties across the entire list use the file path.
+Preferred location favors the selected folder
+and its subfolders. Choose No preference to skip that priority.
+When every copy reports a video stream bitrate, the finder uses it. Otherwise
+it compares overall average bitrates. The finder remembers the order and folder.
+Changes immediately update automatic choices. Your manual choices take priority.
+The selected copy stays fixed on the left. Scroll Compare with on the right to
+see every other file in the group, its preview, details and file actions. Click
+Keep this copy on any row to move that video to the left. The previous keeper
+appears in the comparison list. Changing the keeper does not move or delete files.
+The app remembers a manual choice when you delete a different copy, change groups,
+filter results or find the group again on a later scan. Choose Use highest ranked
+automatically at the bottom of the To keep menu to restore automatic selection.
+Open Saved choices to find and clear a selection, even if its group disappeared.
+The Saved choice button on a comparison row shows choices for just that file.
+Clearing a choice requires confirmation and leaves the video on disk.
+Rescanning the same folders returns to the same group when available. Changing
+folders or Include subfolders leaves the old results visible with a warning.
+Rescan or restore the previous scope to enable file moves and deletions.
+For a false positive, click Ignore this pair on its Compare with row. The finder
+remembers the comparison between that file and To keep across scans and restarts.
+Both videos stay on disk and can still appear in other matches. A larger group
+can split so that only matching candidates are shown together. Delete actions
+apply to the group on screen. Open Ignored pairs, select the two paths and click
+Restore pair to show that comparison again.
+Use the All matches menu to filter by quality/encoding, resolution, file size,
+duration, bitrate or video codec. Quality/encoding includes bitrate, resolution,
+frame rate and codec differences. Purple values on a comparison row differ from To keep.
+Play opens your default player. Show in folder selects the file in Explorer.
+Counts and exact-copy size count each path once across the visible groups.
+Export CSV writes the displayed groups, including available technical metadata
+and the start and duration of each shared section. For excerpt groups, each
+clip's row also identifies its source file and where it starts in that source.
+Open Scan notes for skipped paths, unreadable files and decoding problems.
+
+Move to folder moves a file to an existing folder on the same volume and
+preserves any existing destination file.
+
+Confirm deletions is on by default. The switch above Dark mode is saved
+across restarts. When on, review the listed paths before confirming a
+permanent deletion. When off, delete buttons act immediately, including
+for saved choices and entire groups. There is no Recycle Bin recovery.
+
+Delete removes the video shown on that card. Delete other files permanently
+keeps the selected video and removes every file under Compare with, even
+copies marked to keep elsewhere. Check the filename above the cards first.
+Deleting a file removes it from all groups where it appears.
+
+The notes about shared footage are for review. The other videos can contain
+unique scenes, audio or subtitles, even if the pictures look similar. Keeping
+a short clip and deleting the rest removes the longer source and other clips.
+The finder checks the selected file before deleting anything and keeps it
+open during deletion. Locked or changed files are skipped and reported.
+
+Delete entire group removes every listed file, including To keep and any
+copies marked to keep elsewhere. The finder checks all listed files before
+deleting the first one. Deleted paths disappear from every match group.
+
+Empty folders
+After a video deletion, the status shows how many of its containing folders are
+now empty. Click Find empty folders in the sidebar to review the selected
+scan locations at any time. Folders emptied by the last deletion appear first.
+Include subfolders checks the whole tree. With it switched off, the finder
+checks each scan location and its immediate child folders.
+
+The list distinguishes empty folders from folders that contain only empty
+subfolders. Hidden files and non-video files count as content. Scan locations
+are protected and can still appear in the list. To clean up, select the empty
+folders you want to remove. Selecting a branch checks
+its listed empty subfolders too. A folder that gains a file stays on disk.
+
+Requirements and storage
+Runs on 64-bit Windows with .NET Framework 4.8. Visual comparison and previews
+use FFmpeg. For a Windows build see https://ffmpeg.org/download.html#build-windows
+Copy ffmpeg.exe, ffprobe.exe and any matching DLLs from its bin directory
+to a tools folder beside Duplicate.exe, or put the tools on PATH.
+Exact-copy checks also work without FFmpeg.
+
+Scan folder settings and cached video data are kept under %LOCALAPPDATA%\Duplicate Video Finder.
+The finder keeps up to 32,768 fingerprints and up to 16,384 timelines. The timeline
+cache has a 4 GiB limit. It also keeps up to 544 MiB of motion and edge measurements
+to speed up repeat scene comparisons. It checks these measurements against the
+corresponding timeline and recomputes them if the record is stale or damaged.
+On supported local NTFS volumes, the finder verifies file identity and the USN
+change journal before reusing cached SHA-256 digests, samples, or timelines.
+Replacing or rewriting a file invalidates its old data even if its size and
+modification time stay the same. Scans refresh older cached samples automatically.
+Finding videos shows the number of videos and folders discovered. Checking file
+versions uses file metadata, including for older files with no recorded changes
+in the active NTFS journal. When a file has no reliable version, the finder
+checks its contents when it needs to compare it.
+For large files of the same size, the finder can rule out byte equality by
+reading three small regions, including when adding a batch of new videos to
+a folder with some previously hashed files. Files that could still be exact
+copies receive a full SHA-256 check. Matched files retain their report hashes.
+Playlists can refer to footage in other files. For those inputs, picture scans
+read the referenced footage again. Two identical playlists in different folders
+can play different videos.
+
+The finder keeps up to two complete duplicate scan reports
+(32 MiB total). Reopening the app can reuse a report when the selection,
+scan settings, tool versions and every discovered video still match. While the
+app stays open, it can also reuse earlier partial comparisons for unchanged
+videos when the collection grows. After a matching-rule update, the finder
+can recalculate results using previously verified video samples and timelines.
+The finder restores missing-frame notices for unchanged files when decoding
+ended cleanly. Other scan errors require another attempt. Individual frame
+verification results can be reused across changes elsewhere in the library.
+Each check is tied to both file versions, their order, the tested offset,
+the timing information and the media tools. Unsupported inputs bypass reuse.
+During large comparisons the app can use up to 768 MiB of additional memory
+for frequently reused timeline data, depending on available memory.
+The finder can sample frames and decode up to six timelines concurrently.
+It starts the estimated longest jobs first and compares the results in their
+original order. Up to three independent video pairs can be verified at once.
+During a scan, the finder can reuse up to 96 MiB of decoded verification
+pictures after checking the video version, timestamps and decoder output.
+Each direction still requires its own coverage check. The optional
+Duplicate.Simd.dll accelerates visual scoring on the CPU.
+Duplicate.Match.dll accelerates timeline comparison, motion scoring and
+picture verification with Rust and SIMD. The app automatically uses its
+original C# calculations if AVX2 is unavailable or the helper is missing
+or does not match the installed build. No Rust installation is needed to run it.
+Visual sampling seeks to five positions. Finding similar scenes can also require
+reading a qualifying video's timeline from start to finish. The full-length
+and partial comparisons share that timeline.
+
+Duplicate.Metadata.exe reuses FFmpeg readers for common MP4 and Matroska files,
+including WebM. The finder uses ffprobe directly for other formats and when the
+helper or compatible FFmpeg libraries are unavailable.
+
+The source is in the repository's Source folder at
+https://github.com/Katzine/duplicate-video-finder/tree/v1.50/Source
+Run Source\build.ps1 in PowerShell to rebuild the finder
+using the Windows .NET Framework compiler. Building the optional native helpers
+also requires the Visual C++ build tools and Windows SDK. The metadata helper
+additionally requires FFmpeg development headers.
+To rebuild the Rust matcher, use an x64 MSVC Rust toolchain with rustc.exe
+on PATH or supply -RustCompiler with its full path to Source\build.ps1.
+Without rustc the build uses the C# matcher by default. To reuse the shipped
+matcher, pass -VerifiedMatcher with the path to Duplicate.Match.dll. The
+build checks the binary and both Rust sources before accepting it.

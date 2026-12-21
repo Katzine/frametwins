@@ -1,0 +1,5 @@
+* text=auto eol=lf
+# The build verifies the exact bytes of the C#, C and Rust inputs.
+Source/** -text
+*.ico binary
+*.svg text eol=lf

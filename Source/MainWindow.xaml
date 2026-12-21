@@ -1,0 +1,279 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Duplicate — Video Finder" Width="1240" Height="835" MinWidth="910" MinHeight="600"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBg}" FontFamily="Segoe UI"
+        Foreground="{DynamicResource TextMain}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        AllowDrop="True">
+  <Window.Resources>
+    <DataTemplate x:Key="IgnoredPairPaths">
+      <StackPanel>
+        <TextBlock Text="{Binding FirstPath}" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding SecondPath}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="KeeperChoicePaths">
+      <StackPanel>
+        <TextBlock Text="{Binding Path}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Context}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"/>
+      </StackPanel>
+    </DataTemplate>
+    <Style x:Key="SavedEntryRow" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Pair" Margin="2" Padding="10,7" BorderThickness="1" CornerRadius="5" Background="Transparent" BorderBrush="Transparent">
+            <ContentPresenter/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pair" Property="Background" Value="{DynamicResource HoverBg}"/></Trigger>
+            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Pair" Property="Background" Value="{DynamicResource SelectedBg}"/></Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Pair" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="IgnoredPairRow" TargetType="ListBoxItem" BasedOn="{StaticResource SavedEntryRow}">
+      <Setter Property="AutomationProperties.Name">
+        <Setter.Value>
+          <MultiBinding StringFormat="{}{0} and {1}">
+            <Binding Path="FirstPath"/><Binding Path="SecondPath"/>
+          </MultiBinding>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="KeeperChoiceRow" TargetType="ListBoxItem" BasedOn="{StaticResource SavedEntryRow}">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+    </Style>
+    <Style x:Key="Action" TargetType="Button">
+      <Setter Property="Background" Value="{DynamicResource ControlBg}"/><Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderTone}"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="13,8"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="Button">
+          <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+            <Grid><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/><Border x:Name="Hover" Background="{DynamicResource ButtonOverlay}" Opacity="0" IsHitTestVisible="False" Margin="-4" CornerRadius="4"/></Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value=".12"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Opacity" Value=".24"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource ButtonFocus}"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="{DynamicResource DisabledButtonOpacity}"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="RailAction" TargetType="Button" BasedOn="{StaticResource Action}">
+      <Setter Property="Foreground" Value="{DynamicResource RailButtonText}"/><Setter Property="Background" Value="{DynamicResource RailButtonBg}"/><Setter Property="BorderBrush" Value="{DynamicResource RailButtonBorder}"/>
+    </Style>
+    <Style x:Key="RailLabel" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource RailHint}"/><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style x:Key="PriorityItem" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource RailText}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                  CornerRadius="3" Padding="7,2">
+            <ContentPresenter VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource PriorityHover}"/></Trigger>
+            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource RailSelected}"/><Setter Property="Foreground" Value="{DynamicResource PriorityHighlight}"/></Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource RailFocus}"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="PriorityMove" TargetType="Button" BasedOn="{StaticResource RailAction}">
+      <Setter Property="Width" Value="27"/><Setter Property="Height" Value="24"/>
+      <Setter Property="Padding" Value="0"/><Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style x:Key="Metric" TargetType="Border"><Setter Property="Background" Value="{DynamicResource SurfaceBg}"/><Setter Property="BorderBrush" Value="{DynamicResource BorderTone}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="15,7"/></Style>
+    <Style x:Key="MetricValueBox" TargetType="Border" BasedOn="{StaticResource Metric}">
+      <Style.Triggers><DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Window}}" Value="Compact">
+        <Setter Property="Padding" Value="8,1"/>
+      </DataTrigger></Style.Triggers>
+    </Style>
+    <Style x:Key="MetricNumber" TargetType="TextBlock"><Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+      <Style.Triggers><DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Window}}" Value="Compact"><Setter Property="FontSize" Value="13"/></DataTrigger></Style.Triggers>
+    </Style>
+    <Style x:Key="MetricLabel" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource TextMuted}"/><Setter Property="FontSize" Value="12"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="6,3,0,0"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Style.Triggers><DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Window}}" Value="Compact"><Setter Property="Margin" Value="5,0,0,0"/></DataTrigger></Style.Triggers>
+    </Style>
+    <ControlTemplate x:Key="RailSwitch" TargetType="CheckBox">
+      <Border x:Name="SwitchBox" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="3,5" CornerRadius="5">
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition/><ColumnDefinition Width="34"/></Grid.ColumnDefinitions>
+          <Path x:Name="Icon" Width="15" Height="15" HorizontalAlignment="Left" Stretch="Uniform" Fill="{DynamicResource RailMoon}"
+                Data="M15.3,12.2 A6.8,6.8 0 0 1 6.4,3.4 A7.2,7.2 0 1 0 15.3,12.2 Z"/>
+          <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          <Border x:Name="Track" Grid.Column="2" Width="32" Height="18" Background="{DynamicResource SwitchTrack}" CornerRadius="9">
+            <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{DynamicResource SwitchThumb}" HorizontalAlignment="Left" Margin="3,0"/>
+          </Border>
+        </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="Tag" Value="Delete">
+          <Setter TargetName="Icon" Property="Data" Value="M2,1 L6,1 6,0 11,0 11,1 15,1 15,3 2,3 Z M3,4 L14,4 13,16 4,16 Z M6,6 L6.5,14 7.5,14 7,6 Z M10,6 L9.5,14 10.5,14 11,6 Z"/>
+        </Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="SwitchBox" Property="Opacity" Value=".55"/></Trigger>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="{DynamicResource RailFocus}"/><Setter TargetName="Knob" Property="Fill" Value="{DynamicResource SwitchOnThumb}"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SwitchBox" Property="Background" Value="{DynamicResource RailHover}"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="SwitchBox" Property="BorderBrush" Value="{DynamicResource RailFocus}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+  </Window.Resources>
+  <Grid Background="{DynamicResource WindowBg}"><Grid.ColumnDefinitions><ColumnDefinition Width="263"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Border Background="{DynamicResource RailBg}">
+      <DockPanel Margin="20,15,20,18" LastChildFill="True">
+        <StackPanel DockPanel.Dock="Top">
+          <StackPanel Orientation="Horizontal">
+            <Border Width="41" Height="41" Background="{DynamicResource LogoBg}" CornerRadius="10">
+              <Canvas Width="27" Height="25"><Rectangle Canvas.Left="2" Canvas.Top="2" Width="16" Height="14" RadiusX="2" RadiusY="2" Stroke="{DynamicResource LogoInk}" StrokeThickness="1.8"/><Rectangle Canvas.Left="8" Canvas.Top="8" Width="17" Height="14" RadiusX="2" RadiusY="2" Fill="{DynamicResource LogoBg}" Stroke="{DynamicResource LogoInk}" StrokeThickness="1.8"/><Path Fill="{DynamicResource LogoInk}" Data="M 15,11.4 L 20,15 L 15,18.6 Z"/></Canvas>
+            </Border>
+            <StackPanel Margin="11,-3,0,0">
+              <TextBlock Text="Duplicate" FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource RailTitle}"/>
+              <TextBlock Text="Video finder" FontSize="12" Foreground="{DynamicResource RailSubtitle}"/>
+              <TextBlock x:Name="AppVersion" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource RailAccent}"/>
+            </StackPanel>
+          </StackPanel>
+          <Border Height="1" Background="{DynamicResource RailDivider}" Margin="0,12,0,13"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+          <CheckBox x:Name="ConfirmDeletions" Content="Confirm deletions" Tag="Delete" Template="{StaticResource RailSwitch}"
+                    IsChecked="True" Cursor="Hand" FontSize="13" Foreground="{DynamicResource RailText}"
+                    ToolTip="Ask before permanently deleting videos, groups or empty folders. Turning this off also skips warnings for saved choices."
+                    AutomationProperties.HelpText="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+          <TextBlock x:Name="InstantDeleteNotice" Visibility="Collapsed" FontSize="12" Foreground="{DynamicResource Danger}"
+                     Margin="4,0,4,3" TextWrapping="Wrap" Text="One click permanently deletes files, groups and folders, even saved choices."/>
+          <CheckBox x:Name="DarkMode" Content="Dark mode" IsChecked="True" Cursor="Hand" FontSize="13"
+                    Template="{StaticResource RailSwitch}" Foreground="{DynamicResource RailText}" ToolTip="Switch between dark and light appearance"/>
+          <Border Height="1" Background="{DynamicResource RailDivider}" Margin="0,14,0,13"/>
+          <TextBlock x:Name="RunStatus" Text="Ready to scan" TextWrapping="Wrap" Foreground="{DynamicResource RailStatus}" FontSize="13" Margin="0,0,0,9"/>
+          <ProgressBar x:Name="ScanBar" Height="4" Visibility="Collapsed" Foreground="{DynamicResource RailAccent}" Background="{DynamicResource ScanTrack}" Margin="0,0,0,10"/>
+          <Button x:Name="RunButton" Style="{StaticResource Action}" Content="Find duplicate videos" Background="{DynamicResource PrimaryBg}" BorderBrush="{DynamicResource PrimaryBg}" Foreground="{DynamicResource PrimaryText}" Height="39"/>
+          <Button x:Name="ScanEmptyFolders" Style="{StaticResource RailAction}" Content="Find empty folders" Height="37" Margin="0,6,0,0"
+                  ToolTip="Review empty folders in the selected scan locations"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="Setup">
+            <TextBlock Text="Scan folders" Style="{StaticResource RailLabel}"/>
+            <ScrollViewer MaxHeight="155" Margin="0,7,0,0" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="FolderRows"/></ScrollViewer>
+            <Button x:Name="AddFolder" Style="{StaticResource RailAction}" Margin="0,4,0,0" HorizontalContentAlignment="Left" Content="＋  Add folder"/>
+            <CheckBox x:Name="Subfolders" Style="{DynamicResource OptionCheck}" Content="Include subfolders" IsChecked="True" Foreground="{DynamicResource RailOption}" FontSize="13" Margin="2,13,0,0" Cursor="Hand" VerticalContentAlignment="Center"/>
+            <TextBlock Text="Preferred location" Style="{StaticResource RailLabel}" Margin="0,17,0,6"/>
+            <ComboBox x:Name="PreferredLocation" AutomationProperties.Name="Preferred location">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" MaxWidth="480">
+                    <TextBlock.ToolTip><TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="480"/></TextBlock.ToolTip>
+                  </TextBlock>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+              <ComboBox.ToolTip>
+                <ToolTip>
+                  <StackPanel MaxWidth="360">
+                    <TextBlock Text="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ToolTip}}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                    <TextBlock Text="To keep favors this folder and its subfolders when it reaches Preferred location in the priority list." TextWrapping="Wrap" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </ToolTip>
+              </ComboBox.ToolTip>
+            </ComboBox>
+            <Grid Margin="0,14,0,6">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <TextBlock Text="To keep priority" Style="{StaticResource RailLabel}" VerticalAlignment="Center"/>
+              <ListBox x:Name="KeepPriorityList" Grid.Row="1" Grid.ColumnSpan="3" Margin="0,5,0,0"
+                       AutomationProperties.Name="To keep priority" AutomationProperties.HelpText="Highest priority first. Select a criterion, then move it up or down. Length ties within one second or when only the intro and ending account for extra time."
+                       ToolTip="Highest priority first. Lower priorities break ties.&#10;Video length counts a confirmed loop once. Durations within one second tie.&#10;Matching main footage can tie when extra time comes from an intro or ending."
+                       ItemContainerStyle="{StaticResource PriorityItem}">
+                <ListBox.Template><ControlTemplate TargetType="ListBox">
+                  <Border CornerRadius="5" Background="{DynamicResource PriorityBg}" BorderBrush="{DynamicResource RailButtonBorder}" BorderThickness="1" Padding="2">
+                    <ItemsPresenter/>
+                  </Border>
+                </ControlTemplate></ListBox.Template>
+              </ListBox>
+              <Button x:Name="KeepPriorityUp" Grid.Column="1" Style="{StaticResource PriorityMove}" Content="↑"
+                      ToolTip="Move selected priority up" AutomationProperties.Name="Move selected priority up"/>
+              <Button x:Name="KeepPriorityDown" Grid.Column="2" Style="{StaticResource PriorityMove}" Margin="4,0,0,0" Content="↓"
+                      ToolTip="Move selected priority down" AutomationProperties.Name="Move selected priority down"/>
+            </Grid>
+            <Button x:Name="ManageKeepers" Style="{StaticResource RailAction}" Content="Saved choices" Padding="9,5" Margin="0,0,0,6"
+                    ToolTip="Review and clear manual choices, including ones from earlier groups"/>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Column="1"><Grid.Style><Style TargetType="Grid"><Setter Property="Margin" Value="25,19,25,17"/>
+      <Style.Triggers><DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Window}}" Value="Compact"><Setter Property="Margin" Value="17,9,17,8"/></DataTrigger></Style.Triggers>
+    </Style></Grid.Style><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock Text="Match review" VerticalAlignment="Center" FontSize="30" FontWeight="SemiBold"/>
+        <ComboBox x:Name="DifferenceFilter" Grid.Column="1" SelectedIndex="0" MinWidth="150" Margin="8,0" VerticalAlignment="Center" ToolTip="Filter match groups by differences" AutomationProperties.Name="Filter by difference">
+          <ComboBoxItem Content="All matches"/><ComboBoxItem Content="Quality / encoding differs"/><ComboBoxItem Content="Resolution differs"/><ComboBoxItem Content="File size differs"/><ComboBoxItem Content="Duration differs"/><ComboBoxItem Content="Bitrate differs"/><ComboBoxItem Content="Video codec differs"/>
+        </ComboBox>
+        <Button x:Name="ManageIgnoredPairs" Grid.Column="2" Style="{StaticResource Action}" Content="Ignored pairs" Margin="0,0,6,0" VerticalAlignment="Center" ToolTip="View and restore saved false-positive pairs"/>
+        <Button x:Name="ExportButton" Grid.Column="3" Style="{StaticResource Action}" Content="Export CSV" IsEnabled="False" VerticalAlignment="Center" ToolTip="Export the displayed match groups"/>
+      </Grid>
+      <UniformGrid Grid.Row="1" Columns="3"><UniformGrid.Style><Style TargetType="UniformGrid"><Setter Property="Margin" Value="0,10,0,11"/>
+        <Style.Triggers><DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Window}}" Value="Compact"><Setter Property="Margin" Value="0,4,0,6"/></DataTrigger></Style.Triggers></Style></UniformGrid.Style>
+        <Border Style="{StaticResource MetricValueBox}" Margin="0,0,5,0" ToolTip="Match groups"><DockPanel><TextBlock x:Name="GroupCount" Text="0" Style="{StaticResource MetricNumber}"/><TextBlock Text="Match groups" Style="{StaticResource MetricLabel}"/></DockPanel></Border>
+        <Border Style="{StaticResource MetricValueBox}" Margin="5,0" ToolTip="Files in groups"><DockPanel><TextBlock x:Name="FileCount" Text="0" Style="{StaticResource MetricNumber}"/><TextBlock Text="Files in groups" Style="{StaticResource MetricLabel}"/></DockPanel></Border>
+        <Border Style="{StaticResource MetricValueBox}" Margin="5,0,0,0" ToolTip="Size of the extra byte-identical files in the results"><DockPanel><TextBlock x:Name="ExtraSize" Text="0 B" Style="{StaticResource MetricNumber}"/><TextBlock Text="Exact-copy size" Style="{StaticResource MetricLabel}"/></DockPanel></Border>
+      </UniformGrid>
+      <Border Grid.Row="2" x:Name="EmptyPane" Style="{StaticResource Metric}" Background="{DynamicResource EmptyBg}" Padding="22">
+        <StackPanel MaxWidth="415" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Viewbox Height="88" Width="145" Margin="0,0,0,19"><Canvas Width="148" Height="90">
+            <Rectangle Canvas.Left="21" Canvas.Top="8" Width="75" Height="52" RadiusX="7" RadiusY="7" Fill="{DynamicResource IllustrationBack}" Stroke="{DynamicResource IllustrationStroke}" StrokeThickness="2" RenderTransformOrigin=".5,.5"><Rectangle.RenderTransform><RotateTransform Angle="-9"/></Rectangle.RenderTransform></Rectangle>
+            <Rectangle Canvas.Left="52" Canvas.Top="25" Width="77" Height="54" RadiusX="7" RadiusY="7" Fill="{DynamicResource IllustrationFront}" Stroke="{DynamicResource IllustrationStroke}" StrokeThickness="2"/>
+            <Path Stroke="{DynamicResource IllustrationStroke}" StrokeThickness="2" Data="M53,35 H127 M53,69 H127"/>
+            <Path Stroke="{DynamicResource IllustrationStroke}" StrokeThickness="3" StrokeDashArray="2,2" Data="M60,31 H121 M60,74 H121"/>
+            <Path Fill="{DynamicResource Accent}" Data="M84,42 L100,52 L84,62 Z"/>
+          </Canvas></Viewbox>
+          <TextBlock x:Name="EmptyTitle" Text="Choose a folder to scan" FontSize="22" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+          <TextBlock x:Name="EmptyBody" Margin="0,7,0,0" Text="Add a folder or drop it here." TextAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="14" TextWrapping="Wrap"/>
+          <Button x:Name="EmptyAction" Content="Add folder" Style="{StaticResource Action}" HorizontalAlignment="Center" Margin="0,17,0,0" Padding="17,7"/>
+        </StackPanel>
+      </Border>
+      <Grid Grid.Row="2" x:Name="ReviewPane" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid Margin="0,0,0,11"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Text="Group" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold"/>
+          <ComboBox Grid.Column="1" x:Name="GroupPicker" Padding="6,5" VerticalContentAlignment="Center" MinWidth="100" ToolTip="Choose a match group"/>
+          <Button Grid.Column="2" x:Name="Previous" Style="{StaticResource Action}" Margin="8,0,0,0" Padding="12,4" Content="‹" FontSize="19" ToolTip="Previous group" AutomationProperties.Name="Previous group"/>
+          <Button Grid.Column="3" x:Name="Next" Style="{StaticResource Action}" Margin="4,0,0,0" Padding="12,4" Content="›" FontSize="19" ToolTip="Next group" AutomationProperties.Name="Next group"/>
+        </Grid>
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceBg}" BorderBrush="{DynamicResource BorderTone}" BorderThickness="1" CornerRadius="7" Padding="12,7" Margin="0,0,0,9">
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <TextBlock x:Name="BulkKeeper" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="DeleteOthers" Style="{StaticResource Action}" Foreground="{DynamicResource Danger}"
+                      Padding="9,4" Content="Delete other copies permanently"/>
+              <Button x:Name="DeleteEntireGroup" Style="{StaticResource Action}" Foreground="{DynamicResource Danger}"
+                      Margin="8,0,0,0" Padding="9,4" Content="Delete entire group…"
+                      ToolTip="Review and permanently delete every file in this group, including the video marked To keep."/>
+            </StackPanel>
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="BulkScope" FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" Margin="0,1,0,0"/>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="2" x:Name="Cards">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="248"/><ColumnDefinition Width="10"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+          <ContentControl x:Name="KeeperHost" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+          <Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <TextBlock x:Name="CompareHeading" Text="Compare with" FontSize="15" FontWeight="SemiBold" Margin="1,1,0,7"/>
+            <ContentControl Grid.Row="1" x:Name="ComparisonHost" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+          </Grid>
+        </Grid>
+        <TextBlock Grid.Row="3" x:Name="GroupNote" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="1,5,0,0" TextWrapping="Wrap"/>
+      </Grid>
+      <Grid Grid.Row="3" Margin="0,11,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="ScopeWarning" Visibility="Collapsed" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap"
+                     Text="These results belong to the previous folders. Rescan or restore the previous folder selection before moving or deleting files."/>
+          <TextBlock x:Name="Foot" Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Button x:Name="WarningsButton" Grid.Column="1" Content="Scan notes" Style="{StaticResource Action}" Padding="11,4" Visibility="Collapsed"/>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

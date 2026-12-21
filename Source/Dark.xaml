@@ -1,0 +1,56 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="WindowBg" Color="#141824"/>
+  <SolidColorBrush x:Key="RailBg" Color="#101421"/>
+  <SolidColorBrush x:Key="SurfaceBg" Color="#202636"/>
+  <SolidColorBrush x:Key="EmptyBg" Color="#202636"/>
+  <SolidColorBrush x:Key="ControlBg" Color="#2B3246"/>
+  <SolidColorBrush x:Key="BorderTone" Color="#46516A"/>
+  <SolidColorBrush x:Key="TextMain" Color="#EEF1FA"/>
+  <SolidColorBrush x:Key="TextMuted" Color="#B7C1D7"/>
+  <SolidColorBrush x:Key="HoverBg" Color="#3A415B"/>
+  <SolidColorBrush x:Key="SelectedBg" Color="#494265"/>
+  <SolidColorBrush x:Key="Accent" Color="#C3B2FF"/>
+  <SolidColorBrush x:Key="ScrollThumb" Color="#707E9A"/>
+  <SolidColorBrush x:Key="ScrollTrack" Color="#252C3D"/>
+  <SolidColorBrush x:Key="Danger" Color="#FFADB9"/>
+  <SolidColorBrush x:Key="IllustrationBack" Color="#29283E"/>
+  <SolidColorBrush x:Key="IllustrationFront" Color="#37314F"/>
+  <SolidColorBrush x:Key="IllustrationStroke" Color="#B4A0FA"/>
+
+  <SolidColorBrush x:Key="RailHint" Color="#B3BAD0"/>
+  <SolidColorBrush x:Key="RailFolder" Color="#F5F5F5"/>
+  <SolidColorBrush x:Key="RailButtonText" Color="#ECEEFA"/>
+  <SolidColorBrush x:Key="RailButtonBg" Color="#30364F"/>
+  <SolidColorBrush x:Key="RailButtonBorder" Color="#444B66"/>
+  <SolidColorBrush x:Key="RailText" Color="#E2E6F4"/>
+  <SolidColorBrush x:Key="RailSelected" Color="#42455E"/>
+  <SolidColorBrush x:Key="RailFocus" Color="#B9A8F9"/>
+  <SolidColorBrush x:Key="LogoBg" Color="#AB9BFC"/>
+  <SolidColorBrush x:Key="LogoInk" Color="#292641"/>
+  <SolidColorBrush x:Key="RailTitle" Color="#F9FAFF"/>
+  <SolidColorBrush x:Key="RailSubtitle" Color="#B8BFD6"/>
+  <SolidColorBrush x:Key="RailAccent" Color="#C3B7FF"/>
+  <SolidColorBrush x:Key="RailDivider" Color="#3A4055"/>
+  <SolidColorBrush x:Key="RailMoon" Color="#BEB4E3"/>
+  <SolidColorBrush x:Key="SwitchTrack" Color="#535B73"/>
+  <SolidColorBrush x:Key="SwitchThumb" Color="#F2F3F9"/>
+  <SolidColorBrush x:Key="SwitchOnThumb" Color="#282239"/>
+  <SolidColorBrush x:Key="RailHover" Color="#2C334A"/>
+  <SolidColorBrush x:Key="RailStatus" Color="#D9DDEF"/>
+  <SolidColorBrush x:Key="ScanTrack" Color="#454761"/>
+  <SolidColorBrush x:Key="PrimaryBg" Color="#B7A8FF"/>
+  <SolidColorBrush x:Key="PrimaryText" Color="#211C3D"/>
+  <SolidColorBrush x:Key="RailOption" Color="#DBDFF0"/>
+  <SolidColorBrush x:Key="PriorityBg" Color="#262C40"/>
+  <SolidColorBrush x:Key="PreviewBg" Color="#1A1E2B"/>
+  <SolidColorBrush x:Key="PreviewText" Color="#CDD0DF"/>
+  <SolidColorBrush x:Key="PriorityHighlight" Color="#E2E6F4"/>
+  <SolidColorBrush x:Key="PriorityHover" Color="#30364F"/>
+  <SolidColorBrush x:Key="ButtonOverlay" Color="#C3B2FF"/>
+  <SolidColorBrush x:Key="ButtonFocus" Color="#C3B2FF"/>
+  <sys:Double x:Key="DisabledButtonOpacity">0.48</sys:Double>
+  <sys:Double x:Key="DisabledPickerOpacity">0.55</sys:Double>
+  <Style x:Key="OptionCheck" TargetType="CheckBox"/>
+</ResourceDictionary>
