@@ -4,18 +4,26 @@
 
 Find exact copies, resized or re-encoded videos, and short clips taken from longer recordings. Compare the same moment side by side, see where the cuts differ and decide which files to keep.
 
-**[Download v1.52 for Windows x64](https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64.zip)** · [Try the interactive example](https://katzine.github.io/frametwins/) · [Read the release notes](https://github.com/Katzine/frametwins/releases/tag/v1.52)
-
 Portable Windows desktop app. Free for noncommercial use. Scans run locally.
+
+[Try the interactive example](https://katzine.github.io/frametwins/) · [Read the release notes](https://github.com/Katzine/frametwins/releases/tag/v1.52)
 
 <br clear="right">
 
+## Download v1.52 for Windows x64
+
+| Portable ZIP | Size | Choose this if… | Checksum |
+| --- | ---: | --- | --- |
+| **[With FFmpeg](https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64-with-FFmpeg.zip)** (recommended) | 23.73 MiB | You want previews, visual matching and clip detection ready to use. | [SHA-256](https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64-with-FFmpeg.zip.sha256) |
+| [Without FFmpeg](https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64.zip) | 452 KiB | You already have FFmpeg and ffprobe, or you only need exact copies and empty folders. | [SHA-256](https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64.zip.sha256) |
+
 ## Getting started
 
-1. Extract the Windows ZIP into its own folder. Keep the EXEs, DLLs and configuration file together. You need **64-bit Windows** and **.NET Framework 4.8**.
-2. For previews and picture matching, get a [Windows build of FFmpeg](https://ffmpeg.org/download.html#build-windows). Copy the contents of its `bin` folder into a `tools` folder beside `FrameTwins.exe`. Include `ffmpeg.exe`, `ffprobe.exe` and any accompanying DLLs. Skip this step if both tools are on PATH. Exact-copy matching works without FFmpeg.
-3. Open `FrameTwins.exe`, drag in one or more folders and choose **Find duplicate videos**. An optional separate scan finds empty folders.
-4. Use **Keep this copy** to change the suggestion or **Ignore this pair** to hide a false positive. Both choices are remembered. Export a CSV if you want to review the results later.
+1. Choose one ZIP and extract the entire archive into its own folder on **64-bit Windows** with **.NET Framework 4.8**. Keep the files and subfolders together.
+2. Open `FrameTwins.exe`, drag in one or more folders and choose **Find duplicate videos**. You can also run **Find empty folders** separately.
+3. Use **Keep this copy** to change the suggestion or **Ignore this pair** to hide a false positive. Both choices are remembered. Export a CSV if you want to review the results later.
+
+**Using the smaller ZIP?** If `ffmpeg.exe` and `ffprobe.exe` are on PATH, FrameTwins can use them for visual matches and previews. Otherwise, download a [Windows build of FFmpeg](https://ffmpeg.org/download.html#build-windows). Copy everything from its `bin` folder into a `tools` folder beside `FrameTwins.exe`, then restart FrameTwins.
 
 > [!WARNING]
 > **Check both switches above Dark mode before removing anything.** Scanning and choosing a keeper leave your files in place. Removing an entire group includes the video marked **To keep**.
@@ -41,9 +49,13 @@ Visit the [FrameTwins wiki](https://github.com/Katzine/frametwins/wiki) for setu
 
 ## Verify the download
 
-The Windows binaries are unsigned. Compare the SHA-256 of the ZIP with the [published checksum](https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64.zip.sha256).
+Both ZIPs contain unsigned Windows binaries. Open PowerShell in the download folder and run the command for your ZIP. Compare the result with the **SHA-256** link in the same row of the download table.
 
 ```powershell
+# With FFmpeg
+Get-FileHash -Algorithm SHA256 -LiteralPath .\FrameTwins-1.52-windows-x64-with-FFmpeg.zip
+
+# Without FFmpeg
 Get-FileHash -Algorithm SHA256 -LiteralPath .\FrameTwins-1.52-windows-x64.zip
 ```
 
@@ -51,7 +63,7 @@ The checksum identifies the published archive. You can also inspect the [source 
 
 ## Build from source
 
-The Windows interface, scan coordination and grouping rules use C# and WPF. The Rust matcher uses AVX2 for timeline differences, motion, layout and picture comparisons. Separate C helpers accelerate scoring and metadata reads. FFmpeg handles decoding. The Windows ZIP includes all three native helpers.
+The Windows interface, scan coordination and grouping rules use C# and WPF. The Rust matcher uses AVX2 for timeline differences, motion, layout and picture comparisons. Separate C helpers accelerate scoring and metadata reads. FFmpeg handles decoding. Both ZIPs include all three native helpers. The bundled edition's metadata helper was built against the included FFmpeg 9.1 libraries.
 
 From the repository root in PowerShell on Windows x64 with .NET Framework 4.8, run
 
@@ -78,4 +90,6 @@ If FrameTwins helped you clean up your video library, you can [buy me a coffee o
 
 ## License
 
-Copyright © 2026 Katzine. The application, source and project page are available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). FFmpeg is distributed separately under its own terms.
+Copyright © 2026 Katzine. The FrameTwins application, source and project page are available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+
+The [ZIP with FFmpeg](https://github.com/Katzine/frametwins/releases/download/v1.52/FrameTwins-1.52-windows-x64-with-FFmpeg.zip) includes [FFmpeg](https://ffmpeg.org/) 9.1 under the [LGPL 2.1 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), plus dav1d and zlib under their own licenses. See `Legal/Notices.txt` for the terms and `Legal/Source.zip` for the matching FFmpeg source and build instructions.
