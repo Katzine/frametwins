@@ -223,11 +223,13 @@ namespace FrameTwins
                 int sourceLimit = high + (int)Math.Ceiling(clip.Duration * sourceFps) + context + 4;
                 using (var clipFile = Hold(clip, cancel))
                 using (var sourceFile = Hold(source, cancel))
+                using (var pair = frames == null ? null : frames.OpenPair(decoder, clip, fps, clipLimit,
+                    source, seek, sourceFps, sourceLimit, cancel))
                 using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel))
                 {
                     deadline.CancelAfter(IdleMilliseconds);
-                    using (var shorter = new FrameReader(decoder, clip, 0, fps, clipLimit, deadline, frames))
-                    using (var longer = new FrameReader(decoder, source, seek, sourceFps, sourceLimit, deadline, frames))
+                    using (var shorter = new FrameReader(decoder, clip, 0, fps, clipLimit, deadline, pair == null ? null : pair.TakeClip()))
+                    using (var longer = new FrameReader(decoder, source, seek, sourceFps, sourceLimit, deadline, pair == null ? null : pair.TakeSource()))
                     {
                         int headEnd = high + (int)Math.Ceiling(headCount * ratio);
                         var window = new SourceWindow(headEnd + 2 * context + 3, longer);

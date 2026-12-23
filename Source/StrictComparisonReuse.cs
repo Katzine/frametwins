@@ -179,7 +179,7 @@ namespace FrameTwins
                         StartB = p.StartB, Seconds = p.Seconds, PreviewOffset = p.PreviewOffset, MeanError = p.MeanError,
                         IsSceneVariant = p.IsSceneVariant, MotionA = p.MotionA, MotionB = p.MotionB };
                 }
-                // The last batch can grow on append, changing all its capped reservoirs.
+                // The last batch can grow on append, so its index may be incomplete next time.
                 // Keep its small evidence record, but reserve resident RGB/index space for closed batches.
                 if (end == lines.Count - 1) prepared = null;
                 else if (prepared == null && index != null)
@@ -231,7 +231,7 @@ namespace FrameTwins
                 if (bytes > available) return null;
                 foreach (var bucket in index.Values)
                 {
-                    if (bucket.Repeated != null) bytes += 128L + 8L * bucket.Repeated.Hits.Capacity;
+                    if (bucket.Repeated != null) bytes += 136L + 8L * bucket.Repeated.Hits.Capacity;
                     if (bytes > available) return null;
                 }
                 var result = new PreparedIndex { index = index, Bytes = bytes,

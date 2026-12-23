@@ -9,10 +9,12 @@ $options = @('/nologo', '/target:winexe', '/platform:x64', '/langversion:5', '/o
 $options += $refs | ForEach-Object { "/reference:$(Join-Path $framework $_)" }
 $options += @('MainWindow.xaml','VideoCard.xaml','ComparisonRow.xaml','EmptyFoldersDialog.xaml','ThemedControls.xaml','Dark.xaml','Light.xaml') | ForEach-Object { "/resource:$(Join-Path $PSScriptRoot $_),$_" }
 $options += Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | ForEach-Object FullName
-# Only the tested source set may share the 1.16 feature identity. Custom builds and
-# future changes automatically get a fresh identity from their own managed module.
+# Version, layout and presentation-only changes keep the verified feature contract.
+# New source files are included by default. Before updating the digest, verify sample
+# bytes, timeline and report compatibility. Rotate incompatible cache formats first.
 $inputs = Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object {
-    $_.Extension -in '.cs','.c','.rs','.config','.manifest' -or $_.Name -eq 'BuildMetadataReader.ps1'
+    ($_.Extension -in '.cs','.c','.rs','.config','.manifest' -or $_.Name -eq 'BuildMetadataReader.ps1') -and
+        $_.Name -notin 'AssemblyInfo.cs','ThemeDialogs.cs','WindowPlacementStore.cs'
 } | Sort-Object Name
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
@@ -24,7 +26,7 @@ try {
     $hashInput = [Text.Encoding]::UTF8.GetBytes(($fingerprints -join "`n"))
     $sourceIdentity = [BitConverter]::ToString($sha.ComputeHash($hashInput)).Replace('-','')
 } finally { $sha.Dispose() }
-if ($sourceIdentity -eq 'A52409788F00EB442C1E47A99B49F351F75328B78FC8A5279278518BEDC8879B') { $options += '/define:REUSE_VERIFIED_116_FEATURES' }
+if ($sourceIdentity -eq 'E6B2B3277D3D3364A41BB344491F23824020860E1C3ECD6BDCD1797DEF8B5B39') { $options += '/define:REUSE_VERIFIED_152_FEATURES' }
 # Keep the CPU probe on baseline x64. Only the three AVX2 functions in
 # MatchScores.rs may use AVX2. No Cargo packages or runtime installs are needed.
 if ($VerifiedMatcher -and $RustCompiler) { throw 'Choose a Rust compiler or a verified matcher.' }
@@ -34,6 +36,16 @@ if (!$RustCompiler -and !$VerifiedMatcher) {
 }
 $stem = Join-Path $output ([guid]::NewGuid().ToString('N'))
 try {
+    $native = & (Join-Path $PSScriptRoot 'BuildMetadataReader.ps1') -OutputDirectory $output
+    $native | Where-Object { $_ -is [string] } | Write-Output
+    if ($native | Where-Object { $_ -is [IO.FileInfo] -and $_.Name -eq 'FrameTwins.Validate.exe' }) {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try {
+            $validator = Join-Path $output 'FrameTwins.Validate.exe'
+            [IO.File]::WriteAllBytes("$stem.validate", $sha.ComputeHash([IO.File]::ReadAllBytes($validator)))
+        } finally { $sha.Dispose() }
+        $options += "/resource:$stem.validate,FrameTwins.Validate.sha256"
+    }
     if ($VerifiedMatcher) {
         # Reuse the released Rust code only while both input sources are identical.
         if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'MatchScores.rs')).Hash -ne '8AF81F4672545EF743CF5319DA72F72CFDA1925B34D110758CC5A19D7660CC68' -or
@@ -65,8 +77,7 @@ try {
     & $compiler @options
     if ($LASTEXITCODE -ne 0) { throw "C# compilation failed with code $LASTEXITCODE." }
 } finally {
-    foreach ($suffix in '.sha256','.dll','.dll.lib','.dll.exp','.pdb') { [IO.File]::Delete($stem + $suffix) }
+    foreach ($suffix in '.validate','.sha256','.dll','.dll.lib','.dll.exp','.pdb') { [IO.File]::Delete($stem + $suffix) }
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'App.config') -Destination (Join-Path $output 'FrameTwins.exe.config') -Force
-& (Join-Path $PSScriptRoot 'BuildMetadataReader.ps1') -OutputDirectory $output
 Write-Output (Join-Path $output 'FrameTwins.exe')

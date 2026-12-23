@@ -3,6 +3,12 @@
         Background="{DynamicResource SurfaceBg}" BorderBrush="{DynamicResource BorderTone}"
         BorderThickness="1" CornerRadius="8" Margin="0,0,1,7" Padding="11,8">
   <StackPanel>
+    <DockPanel x:Name="MatchHeader" Visibility="Collapsed" Margin="0,0,0,7">
+      <Button DockPanel.Dock="Right" x:Name="SelectMatch" Style="{DynamicResource Action}" Padding="7,3" Margin="6,0,0,0"
+              ToolTip="Show this match in To keep and select it for the group buttons above"/>
+      <TextBlock x:Name="MatchTitle" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12"
+                 TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"/>
+    </DockPanel>
     <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="88"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <Border Width="88" Height="54" Background="{DynamicResource PreviewBg}" CornerRadius="4" ClipToBounds="True">

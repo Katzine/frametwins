@@ -15,7 +15,7 @@ namespace FrameTwins
     {
         private sealed class Row : ListBoxItem
         {
-            public VideoItem File;
+            public ComparisonEntry Entry;
             public CancellationTokenSource Preview;
 
             public void Release()
@@ -26,13 +26,13 @@ namespace FrameTwins
                     Preview.Dispose();
                     Preview = null;
                 }
-                File = null;
+                Entry = null;
                 Content = null;
             }
         }
 
         private readonly HashSet<Row> realized = new HashSet<Row>();
-        private Func<VideoItem, CancellationToken, FrameworkElement> build;
+        private Func<ComparisonEntry, CancellationToken, FrameworkElement> build;
         private ScrollViewer viewer;
         private int generation;
 
@@ -112,13 +112,13 @@ namespace FrameTwins
             base.PrepareContainerForItemOverride(element, item);
             var row = (Row)element;
             row.Release();
-            var file = item as VideoItem;
-            if (file == null || build == null) return;
-            row.File = file;
+            var entry = item as ComparisonEntry;
+            if (entry == null || build == null) return;
+            row.Entry = entry;
             row.Preview = new CancellationTokenSource();
             realized.Add(row);
-            AutomationProperties.SetName(row, file.Path);
-            row.Content = build(file, row.Preview.Token);
+            AutomationProperties.SetName(row, entry.File.Path);
+            row.Content = build(entry, row.Preview.Token);
         }
 
         protected override void ClearContainerForItemOverride(DependencyObject element, object item)
@@ -136,7 +136,7 @@ namespace FrameTwins
             double closest = double.PositiveInfinity;
             foreach (var row in realized)
             {
-                if (row.File == null || row.ActualHeight <= 0 || !viewer.IsAncestorOf(row)) continue;
+                if (row.Entry == null || row.ActualHeight <= 0 || !viewer.IsAncestorOf(row)) continue;
                 double y = RowY(row);
                 if (y < closest && y < viewer.ViewportHeight && y + row.ActualHeight > 0)
                 {
@@ -148,7 +148,7 @@ namespace FrameTwins
         }
 
         private double RowY(Row row) { return row.TransformToAncestor(viewer).Transform(new Point()).Y; }
-        internal string TopPath { get { var row = TopRow(); return row == null ? null : row.File.Path; } }
+        internal string TopPath { get { var row = TopRow(); return row == null ? null : row.Entry.File.Path; } }
         internal double Offset { get { return viewer == null ? 0 : viewer.VerticalOffset; } }
 
         internal void ClearFiles()
@@ -160,11 +160,12 @@ namespace FrameTwins
             ItemsSource = null;
         }
 
-        internal void ShowFiles(IList<VideoItem> files, Func<VideoItem, CancellationToken, FrameworkElement> buildRow,
-            string anchorPath, double fallbackOffset)
+        internal void ShowFiles(IList<ComparisonEntry> files, Func<ComparisonEntry, CancellationToken, FrameworkElement> buildRow,
+            string anchorPath, double fallbackOffset, MatchGroup active)
         {
             var oldTop = TopRow();
-            double inside = oldTop != null && String.Equals(oldTop.File.Path, anchorPath, StringComparison.OrdinalIgnoreCase)
+            var oldGroup = oldTop == null ? null : oldTop.Entry.Group;
+            double inside = oldTop != null && String.Equals(oldTop.Entry.File.Path, anchorPath, StringComparison.OrdinalIgnoreCase)
                 ? -RowY(oldTop) : 0;
             ClearFiles();
             build = buildRow;
@@ -175,7 +176,10 @@ namespace FrameTwins
                 if (generation != current) return;
                 ApplyTemplate();
                 if (viewer == null) return;
-                var anchor = anchorPath == null ? null : files.FirstOrDefault(f => String.Equals(f.Path, anchorPath, StringComparison.OrdinalIgnoreCase));
+                var anchor = anchorPath == null ? null : files.Where(f =>
+                    String.Equals(f.File.Path, anchorPath, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(f => f.Group == oldGroup)
+                    .ThenByDescending(f => f.Group == active).FirstOrDefault();
                 viewer.ScrollToVerticalOffset(Math.Max(0, fallbackOffset));
                 if (anchor == null) return;
                 UpdateLayout();

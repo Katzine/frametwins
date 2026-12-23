@@ -25,8 +25,13 @@ namespace FrameTwins
     internal static class App
     {
         [STAThread]
-        public static void Main()
+        public static void Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == SceneWorker.Command)
+            {
+                Environment.ExitCode = SceneWorker.Run();
+                return;
+            }
             var app = new Application();
             var controller = new MainWindowController();
             app.Run(controller.Window);
@@ -52,7 +57,10 @@ namespace FrameTwins
         private ScanResult results;
         private List<MatchGroup> scanGroups = new List<MatchGroup>();
         private List<MatchGroup> reviewGroups = new List<MatchGroup>();
+        // Retain the filtered rows in scan order for CSV and all file actions.
         private List<MatchGroup> visibleGroups = new List<MatchGroup>();
+        private List<KeeperReview> pages = new List<KeeperReview>();
+        private MatchGroup selectedMatch;
         private CancellationTokenSource scan, preview;
         private bool reviewBusy, closing, loading, changingGroup;
         private int leftIndex;
@@ -106,7 +114,7 @@ namespace FrameTwins
             PreventRepeatedDelete(deleteEntireGroup);
             B("Previous").Click += delegate { Picker.SelectedIndex--; };
             B("Next").Click += delegate { Picker.SelectedIndex++; };
-            Picker.SelectionChanged += delegate { if (!changingGroup) ShowGroup(); };
+            Picker.SelectionChanged += delegate { if (!changingGroup) { selectedMatch = null; ShowGroup(); } };
             FilterPicker.SelectionChanged += delegate { RefreshResults(0, CurrentGroup, false); };
             Get<CheckBox>("Subfolders").Click += delegate { UpdateScope(); SettingsChanged(); };
             Window.PreviewDragOver += DragOver;
@@ -175,9 +183,6 @@ namespace FrameTwins
             Window.Resources["DeleteVideoLabel"] = (recycle ? "Recycle" : "Delete") + (confirm ? "…" : "");
             Window.Resources["DeleteVideoHint"] = (recycle ? "Move this video to the Recycle Bin" : "Permanently delete this video") +
                 (confirm ? " after confirmation." : " in one click, even if marked to keep.");
-            B("DeleteEntireGroup").Content = (recycle ? "Recycle entire group" : "Delete entire group") + (confirm ? "…" : " now");
-            B("DeleteEntireGroup").ToolTip = (recycle ? "Move this entire group to the Recycle Bin" : "Permanently delete this entire group") +
-                (confirm ? " after confirmation" : " in one click") + ", including To keep and saved choices.";
             T("DeleteDestination").Visibility = recycle ? Visibility.Collapsed : Visibility.Visible;
             T("InstantDeleteNotice").Text = recycle ? "One click recycles even saved choices." : "One click deletes even saved choices.";
             T("InstantDeleteNotice").Visibility = confirm ? Visibility.Collapsed : Visibility.Visible;
@@ -200,13 +205,34 @@ namespace FrameTwins
             ThemeDialogs.SetTitleBar(Window, IsDark);
         }
 
-        private MatchGroup CurrentGroup
+        private KeeperReview CurrentReview
         {
             get
             {
                 int index = Picker.SelectedIndex;
-                return index >= 0 && index < visibleGroups.Count ? visibleGroups[index] : null;
+                return index >= 0 && index < pages.Count ? pages[index] : null;
             }
+        }
+
+        private MatchGroup CurrentGroup
+        {
+            get
+            {
+                var page = CurrentReview;
+                if (page == null) return null;
+                return selectedMatch != null && page.Groups.Contains(selectedMatch) ? selectedMatch : page.Groups[0];
+            }
+        }
+
+        private bool OnCurrentPage(MatchGroup group)
+        {
+            var page = CurrentReview;
+            return page != null && page.Groups.Contains(group);
+        }
+
+        private VideoItem SelectedFile(MatchGroup group)
+        {
+            return group.Files[Math.Max(0, keepers.ManualIndex(group))];
         }
 
         private void SettingsChanged()
@@ -537,13 +563,16 @@ namespace FrameTwins
             }
             var all = results == null ? new List<MatchGroup>() : results.Groups;
             var groups = all.Where(g => Comparison.Differs(g.Files, Filter, Comparison.HasVideoRates(g))).ToList();
+            string oldKeeper = CurrentReview == null ? null : CurrentReview.Keeper.Path;
             visibleGroups = groups;
+            foreach (var group in groups) Comparison.RankForReview(group, preferredLocation, keeperPriority);
+            pages = KeeperReview.Build(groups, SelectedFile);
             var distinctFiles = groups.SelectMany(g => g.Files).GroupBy(f => f.Path, StringComparer.OrdinalIgnoreCase).Select(paths => paths.First()).ToList();
-            T("GroupCount").Text = groups.Count.ToString("N0");
+            T("GroupCount").Text = pages.Count.ToString("N0");
             T("FileCount").Text = distinctFiles.Count.ToString("N0");
             long extra = distinctFiles.Where(f => !String.IsNullOrEmpty(f.Digest)).GroupBy(f => f.Digest).Sum(set => set.First().Size * (set.LongCount() - 1));
             T("ExtraSize").Text = FormatSize(extra);
-            if (!String.IsNullOrEmpty(lastRun)) T("Foot").Text = lastRun + (Filter == Difference.All ? "" : String.Format("  ·  Showing {0} of {1} groups", groups.Count, all.Count));
+            if (!String.IsNullOrEmpty(lastRun)) T("Foot").Text = lastRun + (Filter == Difference.All ? "" : String.Format("  ·  Showing {0} of {1} matches", groups.Count, all.Count));
             bool notes = results != null && results.Warnings.Count != 0;
             B("WarningsButton").Visibility = notes ? Visibility.Visible : Visibility.Collapsed;
             if (notes) B("WarningsButton").Content = "Scan notes (" + results.Warnings.Count.ToString("N0") + ")";
@@ -554,14 +583,13 @@ namespace FrameTwins
             try
             {
                 Picker.Items.Clear();
-                for (int i = 0; i < groups.Count; i++)
-                {
-                    var g = groups[i];
-                    Comparison.RankForReview(g, preferredLocation, keeperPriority);
-                    Picker.Items.Add(GroupCaption(g, i));
-                }
-                int same = preferred == null ? -1 : groups.IndexOf(preferred);
-                Picker.SelectedIndex = same >= 0 ? same : Math.Min(groups.Count - 1, Math.Max(0, wanted));
+                for (int i = 0; i < pages.Count; i++)
+                    Picker.Items.Add(GroupCaption(pages[i], i));
+                int same = preferred == null ? -1 : pages.FindIndex(p => p.Groups.Contains(preferred));
+                selectedMatch = same < 0 ? null : preferred;
+                if (same < 0 && oldKeeper != null && preserveComparison)
+                    same = pages.FindIndex(p => String.Equals(p.Keeper.Path, oldKeeper, StringComparison.OrdinalIgnoreCase));
+                Picker.SelectedIndex = same >= 0 ? same : Math.Min(pages.Count - 1, Math.Max(0, wanted));
             }
             finally { changingGroup = false; }
             if (groups.Count > 0) ShowGroup(CurrentGroup == preferred ? anchor : null, CurrentGroup == preferred ? offset : 0);
@@ -599,7 +627,15 @@ namespace FrameTwins
             return kind == "Partial" ? "Partial matches" : "Visual matches";
         }
 
-        private string GroupCaption(MatchGroup group, int index)
+        private string GroupCaption(KeeperReview page, int index)
+        {
+            string description = page.Groups.Count == 1 ? MatchCaption(page.Groups[0]) :
+                String.Format("{0:N0} matches", page.Groups.Count);
+            return String.Format("{0:N0} / {1:N0}   ·   {2}   ·   {3} files   ·   {4}", index + 1, pages.Count,
+                description, page.FileCount, Path.GetFileName(page.Keeper.Path));
+        }
+
+        private static string MatchCaption(MatchGroup group)
         {
             var body = group.MatchedBody;
             string kind = ReviewScenes.IsJoined(group) ? "Overlapping scenes" :
@@ -611,9 +647,7 @@ namespace FrameTwins
                 int ranges = ExcerptGroups.DisplayRanges(group, null, null).Count();
                 kind += ranges > 1 ? " (" + ranges + " sections)" : " (~" + Comparison.Clock(group.OverlapSeconds) + " matched)";
             }
-            int keeper = Math.Max(0, keepers.ManualIndex(group));
-            return String.Format("{0:N0} / {1:N0}   ·   {2}   ·   {3} files   ·   {4}", index + 1, visibleGroups.Count,
-                kind, group.Files.Count, Path.GetFileName(group.Files[keeper].Path));
+            return kind;
         }
 
         internal bool IsManuallyKept(VideoItem file) { return keepers.IsKept(file); }
@@ -649,13 +683,29 @@ namespace FrameTwins
             VideoItem keeper = group.Files[leftIndex];
             bool videoOnly = Comparison.HasVideoRates(group);
             Get<ContentControl>("KeeperHost").Content = BuildKeeper(group, keeper, videoOnly, token);
-            var others = Comparison.OtherFiles(group, Filter, keeper, videoOnly);
-            T("CompareHeading").Text = String.Format("Compare with · {0:N0} {1}", others.Count, others.Count == 1 ? "video" : "videos");
-            var reasons = Comparison.RankingReasons(group, keeper, preferredLocation, keeperPriority);
-            comparisons.ShowFiles(others, (item, rowToken) => BuildComparisonRow(group, item, keeper, videoOnly,
-                token, rowToken, reasons[item]), anchor, offset);
+            var page = CurrentReview;
+            var entries = page.Entries(SelectedFile, Filter, preferredLocation, keeperPriority);
+            bool multiple = page.Groups.Count > 1;
+            T("CompareHeading").Text = multiple ?
+                String.Format("Compare with · {0:N0} videos in {1:N0} matches", page.FileCount - 1, page.Groups.Count) :
+                String.Format("Compare with · {0:N0} {1}", entries.Count, entries.Count == 1 ? "video" : "videos");
+            // A manual pick can move the selected match deep into another page.
+            // Keep that comparison visible when the previous scroll anchor is gone.
+            if (multiple && group != page.Groups[0] && (anchor == null ||
+                !entries.Any(e => String.Equals(e.File.Path, anchor, StringComparison.OrdinalIgnoreCase))))
+            {
+                anchor = entries.First(e => e.Group == group).File.Path;
+                offset = 0;
+            }
+            comparisons.ShowFiles(entries, (entry, rowToken) =>
+            {
+                var card = BuildComparisonRow(entry.Group, entry.File, entry.Keeper, entry.VideoOnly,
+                    token, rowToken, entry.Reason);
+                if (multiple) ShowMatchHeader(card, entry, group, token, rowToken);
+                return card;
+            }, anchor, offset, group);
             B("Previous").IsEnabled = Picker.SelectedIndex > 0;
-            B("Next").IsEnabled = Picker.SelectedIndex + 1 < visibleGroups.Count;
+            B("Next").IsEnabled = Picker.SelectedIndex + 1 < pages.Count;
             T("GroupNote").Text = group.MatchedBody != null ?
                 "About " + Comparison.Clock(group.MatchedBody.Seconds) + " of main footage lines up. Length priority ignores the marked sections. Check for brief edits or audio changes before deleting." :
                 ReviewScenes.IsJoined(group) ? "Each row names the video that shares that scene. Check for unique footage before deleting." :
@@ -665,6 +715,31 @@ namespace FrameTwins
                 group.Kind == "Variant" ? "Compare the marked times before deleting. The previews show the matched section." :
                 "The sampled pictures match. Play both videos to check audio tracks, subtitles, and edits before choosing which copy to keep.";
             UpdateBulkAction(group);
+        }
+
+        private void ShowMatchHeader(Border card, ComparisonEntry entry, MatchGroup active,
+            CancellationToken pageToken, CancellationToken rowToken)
+        {
+            var header = (DockPanel)card.FindName("MatchHeader");
+            var title = (TextBlock)card.FindName("MatchTitle");
+            var select = (Button)card.FindName("SelectMatch");
+            bool current = entry.Group == active;
+            header.Visibility = Visibility.Visible;
+            title.Text = String.Format("Match {0} · {1}", entry.Number, MatchCaption(entry.Group));
+            if (current)
+            {
+                card.SetResourceReference(Border.BorderBrushProperty, "Accent");
+                title.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+            }
+            select.Content = current ? "Selected" : "Select match";
+            select.IsEnabled = !current;
+            select.Click += delegate
+            {
+                if (pageToken.IsCancellationRequested || rowToken.IsCancellationRequested ||
+                    scan != null || reviewBusy || !OnCurrentPage(entry.Group)) return;
+                selectedMatch = entry.Group;
+                ShowGroup(comparisons.TopPath, comparisons.Offset);
+            };
         }
 
         private sealed class KeeperOption
@@ -708,15 +783,12 @@ namespace FrameTwins
 
         private void ChooseKeeper(MatchGroup group, VideoItem item)
         {
-            if (changingGroup || group != CurrentGroup || scan != null || reviewBusy) return;
+            if (changingGroup || !OnCurrentPage(group) || scan != null || reviewBusy) return;
             if (item == null) keepers.Clear(group);
             else keepers.Select(group, item);
             SettingsChanged();
-            int index = Picker.SelectedIndex;
-            changingGroup = true;
-            try { Picker.Items[index] = GroupCaption(group, index); Picker.SelectedIndex = index; }
-            finally { changingGroup = false; }
-            ShowGroup(comparisons.TopPath, comparisons.Offset);
+            // A changed choice can split this page or join another one.
+            RefreshResults(Picker.SelectedIndex, group);
         }
 
         private MatchGroup RebuildReviewGroups(MatchGroup previous, VideoItem previousKeeper, bool wasManual)
@@ -773,12 +845,12 @@ namespace FrameTwins
 
         private void IgnorePair(MatchGroup group, VideoItem keeper, VideoItem item)
         {
-            if (scan != null || reviewBusy || group != CurrentGroup) return;
+            if (scan != null || reviewBusy || !OnCurrentPage(group)) return;
             if (ReviewScenes.IsJoined(group))
             {
                 if (!ReviewScenes.Ranges(group).Any(m => m.Files.Contains(item) && m.Files.Contains(keeper))) return;
             }
-            else if (group.Files[leftIndex] != keeper && ExcerptGroups.Evidence(group, keeper, item) == null) return;
+            else if (SelectedFile(group) != keeper && ExcerptGroups.Evidence(group, keeper, item) == null) return;
             try
             {
                 ignoredPairs.Ignore(keeper, item);
@@ -927,7 +999,9 @@ namespace FrameTwins
                     var body = group.MatchedBody;
                     if (body != null) caption = body.EdgeTimes(group, item);
                     else caption = String.Join("\n", ExcerptGroups.DisplayRanges(group, keeper ?? item, item)
-                        .Select(m => (m.Kind == "Variant" ? "Matched section ≈ " : "Shared footage ≈ ") + MatchRange(m, item)));
+                        .Select(m => (m.Kind == "Variant" ? "Matched section ≈ " : "Shared footage ≈ ") + MatchRange(m, item) +
+                            (keeper != null && CurrentReview.Groups.Count > 1 && m.MatchStarts.ContainsKey(keeper.Path)
+                                ? "  ·  To keep ≈ " + MatchRange(m, keeper) : "")));
                     previewTime = start + group.PreviewOffset;
                 }
                 if (keeper != null)
@@ -961,7 +1035,10 @@ namespace FrameTwins
             }
             ((Button)card.FindName("Open")).Click += delegate { ShellAction(item, false); };
             ((Button)card.FindName("Reveal")).Click += delegate { ShellAction(item, true); };
-            ((Button)card.FindName("Move")).Click += delegate { ChangeFile(group, item, FileAction.Move); };
+            ((Button)card.FindName("Move")).Click += delegate
+            {
+                if (!groupToken.IsCancellationRequested && !rowToken.IsCancellationRequested) ChangeFile(group, item, FileAction.Move);
+            };
             var delete = (Button)card.FindName("Delete");
             PreventRepeatedDelete(delete);
             delete.Click += delegate
@@ -1086,17 +1163,39 @@ namespace FrameTwins
             int count = targets.Count;
             bool recycle = UseRecycleBin;
             bool savedElsewhere = targets.Any(IsManuallyKept);
-            T("BulkKeeper").Text = "Keep " + Path.GetFileName(keeper.Path);
+            var page = CurrentReview;
+            bool multiple = page.Groups.Count > 1;
+            int number = page.Groups.IndexOf(group) + 1;
+            string match = "match " + number;
+            T("BulkKeeper").Text = (multiple ? "Match " + number + " · " : "") + "Keep " + Path.GetFileName(keeper.Path);
             T("BulkKeeper").ToolTip = keeper.Path;
             string scope = group.Kind == "Exact" ? "These copies are byte-identical." :
                 group.Kind == "Excerpts" && ExcerptGroups.Source(group) != keeper && ExcerptGroups.Source(group).RepeatCount == 1 ?
                 "Only the selected clip stays. The longer source will be removed." :
+                multiple ? "Check for unique footage or audio." :
                 "This removes everything under Compare with, including any unique footage or audio.";
+            if (multiple)
+            {
+                string target = count == 0 ? "" : Path.GetFileName(targets[0].Path);
+                if (target.Length > 55) target = target.Substring(0, 36) + "…" + target.Substring(target.Length - 15);
+                if (count > 1) target += " and " + (count - 1) + " more";
+                scope = "Selected " + match + " · " + target + ". " + scope +
+                    " Removing the keeper affects all its matches.";
+            }
             if (savedElsewhere) scope += " Includes files marked to keep elsewhere.";
             T("BulkScope").Text = scope;
             Button button = B("DeleteOthers");
             button.Content = String.Format(recycle ? "Recycle {0:N0} other {1}" : "Delete {0:N0} other {1} permanently",
                 count, count == 1 ? "file" : "files") + (ConfirmDeletions ? "…" : "");
+            if (multiple)
+                button.Content = (recycle ? "Recycle " : "Delete ") + count + (count == 1 ? " other" : " others") +
+                    " in " + match + (recycle ? "" : " permanently") + (ConfirmDeletions ? "…" : "");
+            var entire = B("DeleteEntireGroup");
+            entire.Content = (recycle ? "Recycle " : "Delete ") + (multiple ? match + " + keeper" : "entire group") +
+                (ConfirmDeletions ? "…" : " now");
+            entire.ToolTip = (recycle ? "Move to the Recycle Bin" : "Permanently delete") +
+                (ConfirmDeletions ? " after confirmation" : " in one click") + ", including To keep and saved choices." +
+                (multiple ? "\n" + String.Join("\n", group.Files.Take(9).Select(f => f.Path)) : "");
             const int tooltipLimit = 8;
             ToolTipService.SetShowOnDisabled(button, true);
             button.ToolTip = changedScope ? T("ScopeWarning").Text :
@@ -1111,6 +1210,9 @@ namespace FrameTwins
         private string GroupDeleteQuestion(MatchGroup group, VideoItem keeper, List<VideoItem> files, bool entireGroup, bool recycle)
         {
             string target = entireGroup ? String.Format("all {0:N0} files in this group", files.Count) : "every file under Compare with";
+            if (CurrentReview.Groups.Count > 1)
+                target = (entireGroup ? "all files" : "the other " + files.Count + (files.Count == 1 ? " file" : " files")) +
+                    " in match " + (CurrentReview.Groups.IndexOf(group) + 1);
             string action = recycle ? "Move " + target + " to the Recycle Bin?" : "Permanently delete " + target + "?";
             var sections = new List<string> { action + (entireGroup ? " This includes the video marked To keep." : " The video marked To keep stays.") };
             if (files.Any(f => f != keeper && IsManuallyKept(f)))
@@ -1184,7 +1286,7 @@ namespace FrameTwins
         {
             var removedPaths = new HashSet<string>(paths, StringComparer.OrdinalIgnoreCase);
             if (removedPaths.Count == 0) return preferred;
-            VideoItem keeper = preferred.Files[leftIndex];
+            VideoItem keeper = SelectedFile(preferred);
             bool manual = keepers.ManualIndex(preferred) >= 0;
             foreach (var entry in scanGroups.Concat(reviewGroups).Distinct())
             {
@@ -1207,7 +1309,7 @@ namespace FrameTwins
 
         private async void ChangeFile(MatchGroup group, VideoItem item, FileAction action)
         {
-            if (scan != null || reviewBusy || changedScope || group != CurrentGroup) return;
+            if (scan != null || reviewBusy || changedScope || !OnCurrentPage(group)) return;
             bool move = action == FileAction.Move;
             bool recycle = !move && UseRecycleBin;
             string destination = null;

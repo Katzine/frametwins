@@ -28,13 +28,19 @@ namespace FrameTwins
             this.handshake = handshake;
         }
 
-        internal static string Identify(string probe, Func<string, byte[]> execute)
+        internal static bool CanUseHelper(string app, string probe)
         {
+            if (String.IsNullOrEmpty(probe)) return false;
             string dir = Path.GetFullPath(Path.GetDirectoryName(probe));
             string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            var known = new[] { AppFolder, Path.Combine(AppFolder, "tools"), Path.Combine(AppFolder, "bin"),
+            var known = new[] { app, Path.Combine(app, "tools"), Path.Combine(app, "bin"),
                                 Path.Combine(programFiles, "FFmpeg", "bin") };
-            if (!File.Exists(Helper) || !known.Contains(dir, StringComparer.OrdinalIgnoreCase)) return null;
+            return known.Contains(dir, StringComparer.OrdinalIgnoreCase);
+        }
+
+        internal static string Identify(string probe, Func<string, byte[]> execute)
+        {
+            if (!File.Exists(Helper) || !CanUseHelper(AppFolder, probe)) return null;
             try
             {
                 string result = Encoding.UTF8.GetString(execute("-v error -show_library_versions -show_entries library_version=name,version -of csv=p=0"));

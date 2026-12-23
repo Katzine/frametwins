@@ -230,13 +230,13 @@ namespace FrameTwins
                 for (int band = 0; band < 2; band++)
                 {
                     Bucket bucket;
-                    if (!index.TryGetValue(GradedKey(order,band),out bucket) ||
-                        (bucket.Repeated != null && bucket.Repeated.Seen > 192)) continue;
+                    if (!index.TryGetValue(GradedKey(order,band),out bucket)) continue;
                     int count = bucket.Repeated == null ? 1 : bucket.Repeated.Hits.Count;
                     for (int k = 0; k < count; k++)
                     {
                         Hit hit = bucket.Repeated == null ? bucket.First : bucket.Repeated.Hits[k];
-                        if (hit.Video >= file || best.ContainsKey(hit.Video)) continue;
+                        if (hit.Video >= file) break;
+                        if (best.ContainsKey(hit.Video)) continue;
                         int offset = hit.Frame-q, until;
                         long id = ((long)hit.Video << 32) | (uint)offset;
                         if (covered.TryGetValue(id,out until) && until >= q) continue;

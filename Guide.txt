@@ -1,6 +1,6 @@
-FrameTwins — Video comparison 1.52
-Copyright 2026 Katzine. PolyForm Noncommercial License 1.0.0
-https://polyformproject.org/licenses/noncommercial/1.0.0
+FrameTwins — Video comparison 1.60
+Copyright 2026 Katzine. MIT + NO CLAUDE License (MITNC-1.0)
+https://github.com/Katzine/frametwins/blob/v1.60/LICENSE.md
 
 Open FrameTwins.exe and add one or more folders. Choose Find duplicate videos
 to check for exact copies, re-encodes, scene variants and partial matches in one
@@ -8,6 +8,13 @@ scan. Choose Find empty folders to review directories in the same locations.
 You can also drag folders from Explorer. Include subfolders is on by default.
 Use the Dark mode switch near the bottom of the sidebar to change the appearance.
 The finder opens in dark mode by default and remembers your choice.
+
+The group picker lists each To keep file once. When it has several matches,
+scroll through them together under Compare with. Select match updates the
+keeper preview and the highlighted comparison. The buttons above the cards
+apply to that numbered match only. Removing a file also removes it from every
+other match that uses it. Keep this copy changes the choice for that match
+and moves it to the entry for the new keeper. CSV retains each original match.
 It also remembers the main window's position on close and restores it on the
 next launch. If the previous display is disconnected, it opens on an available display.
 
@@ -214,8 +221,9 @@ Confirm deletions lets you review the paths before acting. Turning it off
 makes removal immediate, including saved choices and entire groups.
 
 Recycle or Delete removes the video shown on that card. Removing the other
-copies keeps the selected video and removes every file under Compare with, even
-copies marked to keep elsewhere. Check the filename above the cards first.
+copies keeps the selected video and removes the other files in the selected
+match, even copies marked to keep elsewhere. Check the match number and the
+filenames before removing files.
 Deleting a file removes it from all groups where it appears.
 
 The notes about shared footage are for review. The other videos can contain
@@ -224,7 +232,7 @@ a short clip and deleting the rest removes the longer source and other clips.
 The finder checks the selected file before deleting anything and keeps it
 open during deletion. Locked or changed files are skipped and reported.
 
-Removing the entire group affects every listed file, including To keep and any
+Removing the entire match affects all its files, including To keep and any
 copies marked to keep elsewhere. The finder checks all listed files before
 deleting the first one. Deleted paths disappear from every match group.
 
@@ -257,6 +265,58 @@ On supported local NTFS volumes, the finder verifies file identity and the USN
 change journal before reusing cached SHA-256 digests, samples, or timelines.
 Replacing or rewriting a file invalidates its old data even if its size and
 modification time stay the same. Scans refresh older cached samples automatically.
+Compatible updates reuse these records. For the first update from 1.52, keep the
+existing FFmpeg and native helper files in place through the next scan. FrameTwins 1.60 can also recognize identical copies of those tools
+in a new installation. Changes to the decoder or incompatible scan formats require a fresh
+analysis. The cache stays local to your Windows account.
+
+When a previous installation has been verified on this PC, the finder can
+recover older H.264 and HEVC timelines up to 1080p by pixel count. Recovery
+requires a matching file identity, decoder history, metadata, five samples
+and a valid timeline record. Missing or conflicting evidence prevents reuse.
+
+During scene matching, FrameTwins can retain 32 to 576 MiB of motion and
+edge data in memory depending on available RAM. It reduces this allowance
+under memory pressure and checks the underlying timelines before reuse.
+
+With a compatible FFmpeg build and driver, one worker can use NVIDIA, AMD
+or Intel hardware decoding for demanding H.264 and HEVC videos.
+The finder checks every sample against a verified CPU timeline when available. With NVIDIA and a separate AMD or Intel decoder,
+FrameTwins automatically chooses how to verify each video. It can compare
+both GPUs' full outputs and check the opening on the CPU, or use one GPU
+with software verification. The choice depends on the video and the time
+each method took on similar files in this scan. Timings reset on each scan.
+
+When the GPU is busy, the most demanding waiting clip gets first chance
+at the next opening. The wait lasts at most two seconds. Heavy H.264 and
+HEVC videos can use four CPU decoding threads when there is room in the
+scan's thread budget. If this decode reports errors or returns an unexpected
+sample count, the finder restarts from the beginning with two threads.
+
+A full CPU decode can run past its initial deadline while complete samples
+keep arriving. It stops after 75 seconds without a new sample once the
+initial allowance has elapsed. Each attempt is capped at twice the
+workload-based allowance or two hours, whichever comes first.
+
+For one-GPU verification, FrameTwins.Validate.exe checks whether enough intermediate
+frames can be skipped safely. The CPU still decodes every required picture
+and its dependencies. All four samples per second must agree with the GPU
+byte for byte. This path needs compatible FFmpeg shared libraries and a
+supported driver. Unsuitable files use the regular CPU path. A failed check
+discards the entire GPU result and starts a full CPU decode from the beginning.
+No GPU is required to run a scan.
+
+Scene analysis can use a single NVIDIA, AMD or Intel GPU with a compatible
+OpenCL 1.2 driver, even on the first scan. It measures motion and edges
+from the same timeline samples while the scanner reads the other videos.
+The CPU checks every sample before the finder saves a batch. If a check
+fails or the GPU stops responding, the CPU handles the unverified work.
+Existing scene measurements are reused. Video decoding and match rules
+stay the same.
+
+For videos up to 2,073,600 pixels (including 1080p), the finder can collect all
+five visual samples in a single FFmpeg launch. Larger videos use smaller batches
+to limit memory use. If a batch fails, the finder retries the same sample times.
 Finding videos shows the number of videos and folders discovered. Checking file
 versions uses file metadata, including for older files with no recorded changes
 in the active NTFS journal. When a file has no reliable version, the finder
@@ -276,17 +336,23 @@ app stays open, it can also reuse earlier partial comparisons for unchanged
 videos when the collection grows. After a matching-rule update, the finder
 can recalculate results using previously verified video samples and timelines.
 The finder restores missing-frame notices for unchanged files when decoding
-ended cleanly. Other scan errors require another attempt. Individual frame
-verification results can be reused across changes elsewhere in the library.
+ended cleanly. It retries incomplete samples and certain VP9 packet errors
+before reusing a report. A recovered sample, changed failure or other scan
+error requires a fresh comparison. The finder can reuse individual frame
+checks when other videos in the library change.
 Each check is tied to both file versions, their order, the tested offset,
 the timing information and the media tools. Unsupported inputs bypass reuse.
 During large comparisons the app can use up to 768 MiB of additional memory
 for frequently reused timeline data, depending on available memory.
 The finder can sample frames and decode up to six timelines concurrently.
 It starts the estimated longest jobs first and compares the results in their
-original order. Up to three independent video pairs can be verified at once.
-During a scan, the finder can reuse up to 96 MiB of decoded verification
-pictures after checking the video version, timestamps and decoder output.
+original order. Up to four workers compare scenes. Each video contributes
+its own sample of repeated frames, so removing unrelated files does not
+displace evidence for a match. Up to three independent video pairs can be
+verified at once.
+During a scan, simultaneous checks can share completed reads of the same
+video after checking its version, seek time, frame rate and decoder output.
+The verification cache adapts to available memory from 96 to 384 MiB.
 Each direction still requires its own coverage check. The optional
 FrameTwins.Simd.dll accelerates visual scoring on the CPU.
 FrameTwins.Match.dll accelerates timeline comparison, motion scoring and
@@ -302,11 +368,13 @@ including WebM. The finder uses ffprobe directly for other formats and when the
 helper or compatible FFmpeg libraries are unavailable.
 
 The source is in the repository's Source folder at
-https://github.com/Katzine/frametwins/tree/v1.52/Source
+https://github.com/Katzine/frametwins/tree/v1.60/Source
 Run Source\build.ps1 in PowerShell to rebuild the finder
 using the Windows .NET Framework compiler. Building the optional native helpers
-also requires the Visual C++ build tools and Windows SDK. The metadata helper
-additionally requires FFmpeg development headers.
+also requires the Visual C++ build tools and Windows SDK. The metadata and
+single-GPU validation helpers use FFmpeg development headers. The validator
+also needs libavfilter headers and MSVC 14.39 or newer. Keep the matching
+FrameTwins.Validate.exe next to FrameTwins.exe when distributing this build.
 To rebuild the Rust matcher, use an x64 MSVC Rust toolchain with rustc.exe
 on PATH or supply -RustCompiler with its full path to Source\build.ps1.
 Without rustc the build uses the C# matcher by default. To reuse the shipped

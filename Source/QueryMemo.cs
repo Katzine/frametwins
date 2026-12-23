@@ -27,7 +27,7 @@ namespace FrameTwins
             [DllImport("kernel32.dll")]
             private static extern bool GlobalMemoryStatusEx(ref MemoryStatus info);
 
-            private static long Budget()
+            internal static long Budget()
             {
                 var info = new MemoryStatus { Size = (uint)Marshal.SizeOf(typeof(MemoryStatus)) };
                 if (!GlobalMemoryStatusEx(ref info)) return 0;

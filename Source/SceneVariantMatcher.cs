@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace FrameTwins
 {
@@ -26,6 +28,7 @@ namespace FrameTwins
             internal readonly int Count;
             internal MotionSamples Motion;
             internal bool HasShortWindow, HasLongWindow;
+            internal DescriptorPlan Plan;
             internal bool KeepDescriptors;
             internal Frame[] Descriptors;
             internal Source(VideoItem video, string path, int frames) { Video = video; Path = path; Count = frames; }
@@ -57,6 +60,67 @@ namespace FrameTwins
             internal ulong Fast, Slow, X, Y;
             internal byte FastCount, SlowCount, Edges, Red, Green, Blue;
             internal bool Active { get { return SlowCount >= 3 && SlowCount < 54 && FastCount >= 2 && Edges >= 6; } }
+        }
+
+        // The full-length pass can use a reordered subset of the same sources.
+        // Share one allowance with that pass, including arrays outside its subset.
+        internal sealed class DescriptorPlan
+        {
+            private const long Fallback = 32L << 20, Maximum = 576L << 20;
+            private readonly IList<Source> all;
+            private long budget;
+
+            [StructLayout(LayoutKind.Sequential)]
+            private struct MemoryStatus
+            {
+                internal uint Size, Load;
+                internal long TotalPhysical, FreePhysical, TotalCommit, FreeCommit;
+                internal long TotalVirtual, FreeVirtual, FreeExtended;
+            }
+
+            [DllImport("kernel32.dll")]
+            private static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
+
+            private static long Budget(long totalPhysical, long freePhysical, long freeCommit)
+            {
+                // Leave 2 GiB for the OS, query buffers and other scan work. Use at
+                // most one eighth of the remaining headroom and 1/32 of physical RAM.
+                long spare = Math.Min(freePhysical, freeCommit) - (2L << 30);
+                long bytes = Math.Min(Maximum, Math.Min(totalPhysical / 32, spare / 8));
+                return Math.Max(Fallback, bytes / (16L << 20) * (16L << 20));
+            }
+
+            internal DescriptorPlan(IList<Source> sources) { all = sources; }
+
+            internal void Adjust(CancellationToken cancel)
+            {
+                cancel.ThrowIfCancellationRequested();
+                var status = new MemoryStatus { Size = (uint)Marshal.SizeOf(typeof(MemoryStatus)) };
+                Apply(GlobalMemoryStatusEx(ref status) ?
+                    Budget(status.TotalPhysical, status.FreePhysical, status.FreeCommit) : Fallback, cancel);
+            }
+
+            private void Apply(long left, CancellationToken cancel)
+            {
+                // Check between batches. Under pressure only release references,
+                // never promote or reread an evicted source to refill the allowance.
+                if (budget != 0 && left >= budget) return;
+                bool initial = budget == 0;
+                budget = left;
+                // Later sources get queried by the most batches. Each Frame uses
+                // 40 bytes with padding; allow extra space for each array header.
+                for (int i = all.Count - 1; i >= 0; i--)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    Source source = all[i];
+                    if (initial) source.Plan = this;
+                    else if (!source.KeepDescriptors) continue;
+                    long size = 64L + 40L * source.Count;
+                    source.KeepDescriptors = source.RawVersion != null && source.Path != null && size <= left;
+                    if (source.KeepDescriptors) left -= size;
+                    else source.Descriptors = null;
+                }
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -213,20 +277,37 @@ namespace FrameTwins
             }
         }
 
-        private struct Hit
-        {
-            internal int File, Time;
-            internal Hit(int file, int time) { File = file; Time = time; }
-        }
+        // Keep the index shared, but count and sample each video's occurrences
+        // independently. A common key in a third video must never evict a hit,
+        // change a weight, or push this pair past the repeated-key cutoff.
         private sealed class Bucket
         {
-            internal readonly List<Hit> Hits = new List<Hit>(1);
-            internal int Seen;
+            internal int File, KeyId, Seen, First;
+            internal Bucket Previous;
+            internal List<int> More;
+
+            internal void Record(int time, Random random)
+            {
+                if (++Seen == 1) First = time;
+                else if (Seen <= BucketLimit)
+                {
+                    if (More == null) More = new List<int>(1);
+                    More.Add(time);
+                }
+                else if (Seen <= 256)
+                {
+                    int slot = random.Next(Seen);
+                    if (slot == 0) First = time;
+                    else if (slot < BucketLimit) More[slot - 1] = time;
+                }
+                else More = null;
+            }
         }
 
         private static void Index(Dictionary<ulong, Bucket> index, Frame[] frames, int file, CancellationToken cancel)
         {
-            var random = new Random(371 + file);
+            // Restart the same sequence for each file, regardless of scan order.
+            var random = new Random(371);
             int step = Math.Max(2, (frames.Length + 16383) / 16384);
             for (int f = Rate; f < frames.Length; f += step)
             {
@@ -237,44 +318,127 @@ namespace FrameTwins
                     ulong key = Key(frames[f], band);
                     if (key == 0) continue;
                     Bucket bucket;
-                    if (!index.TryGetValue(key, out bucket)) index.Add(key, bucket = new Bucket());
-                    bucket.Seen++;
-                    if (bucket.Hits.Count < BucketLimit) bucket.Hits.Add(new Hit(file, f));
-                    else
+                    if (!index.TryGetValue(key, out bucket) || bucket.File != file)
                     {
-                        int slot = random.Next(bucket.Seen);
-                        if (slot < BucketLimit) bucket.Hits[slot] = new Hit(file, f);
+                        bucket = new Bucket { File = file, KeyId = bucket == null ? index.Count : bucket.KeyId, Previous = bucket };
+                        index[key] = bucket;
                     }
+                    bucket.Record(f, random);
                 }
             }
         }
 
-        private static Dictionary<int, Dictionary<int, int>> Offsets(Dictionary<ulong, Bucket> index, Frame[] query,
-            int file, CancellationToken cancel)
+        // One scratch space per worker. Link query positions by key and tally
+        // one peer at a time. Memory depends on the index and longest query,
+        // never the product of the number of peers and the number of offsets.
+        private sealed class OffsetVotes
         {
-            var votes = new Dictionary<int, Dictionary<int, int>>();
-            int step = Math.Max(1, (query.Length + 31999) / 32000);
-            for (int q = Rate; q < query.Length; q += step)
+            private readonly int[] heads;
+            private readonly List<Bucket>[] shared;
+            private int[] next = new int[0], scores = new int[0], touched = new int[0];
+            private readonly int[] best = new int[6];
+            private int step, length;
+
+            internal OffsetVotes(int keys, int files)
             {
-                if ((q % 128) < step) cancel.ThrowIfCancellationRequested();
-                if (!query[q].Active) continue;
-                for (int band = 0; band < Bands; band++)
+                heads = new int[keys];
+                shared = new List<Bucket>[files];
+            }
+
+            internal void Prepare(Dictionary<ulong, Bucket> index, Frame[] query, int begin, int file, CancellationToken cancel)
+            {
+                Array.Clear(heads, 0, heads.Length);
+                for (int i = 0; i < shared.Length; i++) if (shared[i] != null) shared[i].Clear();
+                length = query.Length;
+                step = Math.Max(1, (length + 31999) / 32000);
+                int entries = ((length + step - 1) / step) * Bands;
+                if (next.Length < entries) next = new int[Math.Max(entries, next.Length * 2)];
+                int row = 0;
+                for (int q = Rate; q < length; q += step, row += Bands)
                 {
-                    Bucket bucket;
-                    if (!index.TryGetValue(Key(query[q], band), out bucket) || bucket.Seen > 256) continue;
-                    int weight = bucket.Seen <= 6 ? 3 : bucket.Seen <= 32 ? 2 : 1;
-                    foreach (var hit in bucket.Hits)
+                    if ((q % 128) < step) cancel.ThrowIfCancellationRequested();
+                    if (!query[q].Active) continue;
+                    for (int band = 0; band < Bands; band++)
                     {
-                        if (hit.File >= file) continue;
-                        Dictionary<int, int> offsets;
-                        if (!votes.TryGetValue(hit.File, out offsets)) votes.Add(hit.File, offsets = new Dictionary<int, int>());
-                        int offset = hit.Time - q, count;
-                        offsets.TryGetValue(offset, out count);
-                        offsets[offset] = count + weight;
+                        Bucket bucket;
+                        if (!index.TryGetValue(Key(query[q], band), out bucket)) continue;
+                        int key = bucket.KeyId;
+                        if (heads[key] == 0)
+                            for (var peer = bucket; peer != null; peer = peer.Previous)
+                            {
+                                if (peer.File >= file || peer.Seen > 256) continue;
+                                int i = peer.File - begin;
+                                if (shared[i] == null) shared[i] = new List<Bucket>();
+                                shared[i].Add(peer);
+                            }
+                        next[row + band] = heads[key];
+                        heads[key] = row + band + 1;
                     }
                 }
             }
-            return votes;
+
+            // Preserve the original top six, breaking ties by absolute offset
+            // and then signed offset, before trying the neighboring frames.
+            internal List<int> Alignments(int peer, int frames, CancellationToken cancel)
+            {
+                var keys = shared[peer];
+                if ((keys == null || keys.Count == 0) && Math.Abs(frames - length) > Rate) return null;
+                if (scores.Length < length + frames)
+                {
+                    scores = new int[Math.Max(length + frames, scores.Length * 2)];
+                    touched = new int[scores.Length];
+                }
+                int count = 0, positions = 0;
+                if (keys != null)
+                    foreach (var key in keys)
+                    {
+                        int weight = key.Seen <= 6 ? 3 : key.Seen <= 32 ? 2 : 1;
+                        for (int n = heads[key.KeyId] - 1; n >= 0; n = next[n] - 1)
+                        {
+                            if ((positions++ & 1023) == 0) cancel.ThrowIfCancellationRequested();
+                            int shift = length - (Rate + n / Bands * step);
+                            int slot = key.First + shift;
+                            if (scores[slot] == 0) touched[count++] = slot;
+                            scores[slot] += weight;
+                            if (key.More == null) continue;
+                            foreach (int time in key.More)
+                            {
+                                slot = time + shift;
+                                if (scores[slot] == 0) touched[count++] = slot;
+                                scores[slot] += weight;
+                            }
+                        }
+                    }
+                int used = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    int slot = touched[i];
+                    if (scores[slot] < 4) continue;
+                    int j = used;
+                    while (j > 0 && Before(slot, best[j - 1]))
+                    {
+                        if (j < best.Length) best[j] = best[j - 1];
+                        j--;
+                    }
+                    if (j < best.Length) best[j] = slot;
+                    if (used < best.Length) used++;
+                }
+                for (int i = 0; i < count; i++) scores[touched[i]] = 0;
+                var offsets = new List<int>(2 + 3 * used) { 0, frames - length };
+                for (int i = 0; i < used; i++)
+                {
+                    int offset = best[i] - length;
+                    offsets.Add(offset); offsets.Add(offset - 1); offsets.Add(offset + 1);
+                }
+                return offsets;
+            }
+
+            private bool Before(int a, int b)
+            {
+                if (scores[a] != scores[b]) return scores[a] > scores[b];
+                int x = Math.Abs(a - length), y = Math.Abs(b - length);
+                return x == y ? a < b : x < y;
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -429,16 +593,9 @@ namespace FrameTwins
             return pair;
         }
 
-        private static PartialPair Compare(Source left, Frame[] a, Source right, Frame[] b, Dictionary<int,int> votes,
+        private static PartialPair Compare(Source left, Frame[] a, Source right, Frame[] b, List<int> offsets,
             PartialPair previous, CancellationToken cancel)
         {
-            var offsets = new List<int> { 0, a.Length - b.Length };
-            if (votes != null)
-            {
-                foreach (var hit in votes.Where(v => v.Value >= 4).OrderByDescending(v => v.Value)
-                    .ThenBy(v => Math.Abs(v.Key)).ThenBy(v => v.Key).Take(6))
-                { offsets.Add(hit.Key); offsets.Add(hit.Key - 1); offsets.Add(hit.Key + 1); }
-            }
             var edges = new PartialEdgeMatches();
             var primary = new Dictionary<int, PartialPair>();
             var alternatives = new List<PartialPair>();
@@ -997,60 +1154,14 @@ namespace FrameTwins
         internal static void AddFullMatches(IList<Source> sources, List<PartialPair> matches, IProgress<ScanProgress> progress,
             CancellationToken cancel, Action<string> warn)
         {
-            // Sources arrive sorted by duration. Keep a bounded batch of descriptors
-            // and compare only near-duration peers at offsets compatible with a full match.
-            var frames = new Frame[sources.Count][];
-            for (int begin = 0; begin < sources.Count - 1; )
-            {
-                int end = begin, size = 0;
-                while (end < sources.Count - 1 && (end == begin || size + sources[end].Count <= BatchFrames))
-                {
-                    frames[end] = Read(sources[end], cancel, warn);
-                    size += sources[end++].Count;
-                }
-                int firstPeer = begin;
-                for (int q = begin + 1; q < sources.Count; q++)
-                {
-                    cancel.ThrowIfCancellationRequested();
-                    var right = sources[q];
-                    while (firstPeer < end && !Scanner.NearDuration(sources[firstPeer].Video.Duration, right.Video.Duration)) firstPeer++;
-                    if (firstPeer >= end) break;
-                    if (firstPeer >= q) continue;
-                    if (progress != null) progress.Report(new ScanProgress { Stage = "Comparing full-length scenes", Done = q + 1, Total = sources.Count });
-                    var query = frames[q] ?? Read(right, cancel, warn);
-                    if (query == null || (!right.HasShortWindow && !right.HasLongWindow)) continue;
-                    for (int i = firstPeer; i < Math.Min(end, q); i++)
-                    {
-                        if (frames[i] == null || !CanVerifyScene(sources[i], right)) continue;
-                        // Up to 1.25 seconds of boundary rounding; try synchronized playback first.
-                        for (int step = 0; step <= 10; step++)
-                        {
-                            int offset = (step % 2 == 0) ? step / 2 : -(step + 1) / 2;
-                            var pair = FullAtOffset(sources[i], frames[i], right, query, offset, cancel);
-                            if (pair == null) continue;
-                            matches.Add(pair);
-                            break;
-                        }
-                    }
-                }
-                for (int i = begin; i < end; i++) frames[i] = null;
-                begin = end;
-            }
+            var plan = sources.Count > 0 && sources[0].Plan != null ? sources[0].Plan : new DescriptorPlan(sources);
+            CompareBatches(sources, matches, plan, null, progress, cancel, warn);
         }
 
         internal static void AddMatches(IList<Source> sources, List<PartialPair> matches, IProgress<ScanProgress> progress,
             CancellationToken cancel, Action<string> warn)
         {
-            // Later sources are queried by more batches. Keep at most 32 MiB of verified
-            // descriptors, which the combined scan can also reuse for full-length matching.
-            int remainingFrames = 32 * 1024 * 1024 / 40;
-            for (int i = sources.Count - 1; i >= 0; i--)
-            {
-                Source source = sources[i];
-                if (source.RawVersion == null || source.Count > remainingFrames) continue;
-                source.KeepDescriptors = true;
-                remainingFrames -= source.Count;
-            }
+            var plan = new DescriptorPlan(sources);
             var ids = sources.Select((s, i) => new { s.Video, Id = i }).ToDictionary(e => e.Video, e => e.Id);
             var strict = new Dictionary<long, PartialPair>();
             foreach (var p in matches)
@@ -1059,41 +1170,105 @@ namespace FrameTwins
                 if (ids.TryGetValue(p.A, out a) && ids.TryGetValue(p.B, out b))
                     strict[((long)Math.Min(a,b) << 32) | (uint)Math.Max(a,b)] = p;
             }
+            CompareBatches(sources, matches, plan, strict, progress, cancel, warn);
+            ReconcileShortVariants(sources, matches, cancel, warn);
+        }
+
+        private static void CompareBatches(IList<Source> sources, List<PartialPair> matches, DescriptorPlan plan,
+            Dictionary<long, PartialPair> strict, IProgress<ScanProgress> progress, CancellationToken cancel, Action<string> warn)
+        {
+            const int workers = 4, block = 64;
+            bool full = strict == null;
+            string stage = full ? "Comparing full-length scenes" : "Comparing similar scenes";
+            var options = new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = cancel };
             var frames = new Frame[sources.Count][];
             for (int begin = 0; begin < sources.Count - 1; )
             {
-                cancel.ThrowIfCancellationRequested();
+                plan.Adjust(cancel);
                 int end = begin, size = 0;
-                var index = new Dictionary<ulong, Bucket>();
+                var index = full ? null : new Dictionary<ulong, Bucket>();
                 while (end < sources.Count - 1 && (end == begin || size + sources[end].Count <= BatchFrames))
                 {
                     frames[end] = Read(sources[end], cancel, warn);
-                    if (frames[end] != null) Index(index, frames[end], end, cancel);
+                    if (!full && frames[end] != null) Index(index, frames[end], end, cancel);
                     size += sources[end++].Count;
                 }
-                for (int q = begin + 1; q < sources.Count; q++)
+                int firstPeer = begin;
+                var votes = new OffsetVotes[workers];
+                for (int start = begin + 1; start < sources.Count && firstPeer < end; start += block)
                 {
                     cancel.ThrowIfCancellationRequested();
-                    if (progress != null) progress.Report(new ScanProgress { Stage = "Comparing similar scenes", Done = q + 1, Total = sources.Count });
-                    var query = frames[q] ?? Read(sources[q], cancel, warn);
-                    if (query == null || (!sources[q].HasShortWindow && !sources[q].HasLongWindow)) continue;
-                    var candidates = Offsets(index, query, q, cancel);
-                    for (int i = begin; i < Math.Min(q, end); i++)
+                    int count = Math.Min(block, sources.Count - start);
+                    var first = new int[count];
+                    for (int j = 0; j < count; j++)
                     {
-                        if (frames[i] == null || !CanVerifyScene(sources[i], sources[q])) continue;
-                        PartialPair previous;
-                        strict.TryGetValue(((long)i << 32) | (uint)q, out previous);
-                        if (previous != null && Math.Min(sources[i].Video.Duration, sources[q].Video.Duration) - previous.Seconds < .75) continue;
-                        Dictionary<int,int> votes;
-                        if (!candidates.TryGetValue(i, out votes) && Math.Abs(sources[i].Count - sources[q].Count) > Rate) continue;
-                        var candidate = Compare(sources[i], frames[i], sources[q], query, votes, previous, cancel);
-                        if (candidate != null) matches.Add(candidate);
+                        // Full-length sources arrive sorted by duration.
+                        if (full)
+                            while (firstPeer < end && !Scanner.NearDuration(sources[firstPeer].Video.Duration,
+                                sources[start + j].Video.Duration)) firstPeer++;
+                        if (firstPeer == end) { count = j; break; }
+                        first[j] = firstPeer;
                     }
+                    if (count == 0) break;
+                    if (progress != null) progress.Report(new ScanProgress { Stage = stage, Done = start, Total = sources.Count });
+                    var results = new List<PartialPair>[count];
+                    var warnings = new string[count];
+                    int next = -1;
+                    // All indexed descriptors are read-only. Beyond the batch, only
+                    // the worker owning a query reads or updates that source.
+                    Parallel.For(0, Math.Min(workers, count), options, worker =>
+                    {
+                        if (!full && votes[worker] == null) votes[worker] = new OffsetVotes(index.Count, end - begin);
+                        int j;
+                        while ((j = Interlocked.Increment(ref next)) < count)
+                        {
+                            cancel.ThrowIfCancellationRequested();
+                            int q = start + j;
+                            if (first[j] >= q) continue;
+                            var right = sources[q];
+                            var query = q < end ? frames[q] : Read(right, cancel, message => warnings[j] = message);
+                            if (query == null || (!right.HasShortWindow && !right.HasLongWindow)) continue;
+                            if (!full) votes[worker].Prepare(index, query, begin, q, cancel);
+                            for (int i = first[j]; i < Math.Min(q, end); i++)
+                            {
+                                if ((i & 63) == 0) cancel.ThrowIfCancellationRequested();
+                                if (frames[i] == null || !CanVerifyScene(sources[i], right)) continue;
+                                PartialPair pair = null;
+                                if (full)
+                                {
+                                    // Up to 1.25 seconds of rounding, synchronized playback first.
+                                    for (int step = 0; step <= 10 && pair == null; step++)
+                                    {
+                                        int offset = (step % 2 == 0) ? step / 2 : -(step + 1) / 2;
+                                        pair = FullAtOffset(sources[i], frames[i], right, query, offset, cancel);
+                                    }
+                                }
+                                else
+                                {
+                                    PartialPair previous;
+                                    strict.TryGetValue(((long)i << 32) | (uint)q, out previous);
+                                    if (previous != null && Math.Min(sources[i].Video.Duration, right.Video.Duration) - previous.Seconds < .75) continue;
+                                    var offsets = votes[worker].Alignments(i - begin, frames[i].Length, cancel);
+                                    if (offsets == null) continue;
+                                    pair = Compare(sources[i], frames[i], right, query, offsets, previous, cancel);
+                                }
+                                if (pair == null) continue;
+                                if (results[j] == null) results[j] = new List<PartialPair>();
+                                results[j].Add(pair);
+                            }
+                        }
+                    });
+                    // Preserve query and peer order, independent of scheduling.
+                    for (int j = 0; j < count; j++)
+                    {
+                        if (warnings[j] != null) warn(warnings[j]);
+                        if (results[j] != null) matches.AddRange(results[j]);
+                    }
+                    if (progress != null) progress.Report(new ScanProgress { Stage = stage, Done = start + count, Total = sources.Count });
                 }
                 for (int i = begin; i < end; i++) frames[i] = null;
                 begin = end;
             }
-            ReconcileShortVariants(sources, matches, cancel, warn);
         }
     }
 }

@@ -28,7 +28,7 @@ function Build-NativeHelper([string]$source, [string]$name, [string[]]$compileOp
     $binary = Join-Path $OutputDirectory $name
     try {
         $argsCC = @('/nologo','/O2','/MT','/std:c11',"/Fo$stem.obj","/Fe$binary") + $includes + $compileOptions
-        $argsCC += @((Join-Path $PSScriptRoot $source),'/link','/INCREMENTAL:NO',"/IMPLIB:$stem.lib") + $libraries + $linkOptions
+        $argsCC += @((Join-Path $PSScriptRoot $source),'/link','/INCREMENTAL:NO','/Brepro',"/IMPLIB:$stem.lib") + $libraries + $linkOptions
         & $compiler @argsCC
         if ($LASTEXITCODE -ne 0) { throw "$name compilation failed with code $LASTEXITCODE." }
     } finally {
@@ -39,6 +39,10 @@ function Build-NativeHelper([string]$source, [string]$name, [string[]]$compileOp
 Build-NativeHelper 'VectorScores.c' 'FrameTwins.Simd.dll' @('/LD') @()
 if (Test-Path -LiteralPath (Join-Path $ffInclude 'libavformat\avformat.h')) {
     Build-NativeHelper 'MetadataReader.c' 'FrameTwins.Metadata.exe' @("/I$ffInclude") @('/SUBSYSTEM:CONSOLE')
+    if ((Test-Path -LiteralPath (Join-Path $ffInclude 'libavfilter\avfilter.h')) -and [version]$toolName -ge [version]'14.39') {
+        Build-NativeHelper 'TimelineValidator.c' 'FrameTwins.Validate.exe' @("/I$ffInclude") @('/SUBSYSTEM:CONSOLE')
+        Get-Item -LiteralPath (Join-Path $OutputDirectory 'FrameTwins.Validate.exe')
+    }
 } else {
     Write-Output 'FFmpeg development headers are unavailable. The finder can use FFprobe directly.'
 }

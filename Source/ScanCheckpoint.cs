@@ -10,7 +10,7 @@ namespace FrameTwins
 {
     // Two complete scans share each mode's storage allowance. The inventory and toolchain are part
     // of the authenticated record. File paths in review results come from discovery.
-    internal sealed class ScanCheckpoint
+    internal sealed partial class ScanCheckpoint
     {
         private const int MaxBytes = 32 * 1024 * 1024;
         private const int MaxGroups = 100000, MaxReferences = 500000;
@@ -41,9 +41,13 @@ namespace FrameTwins
 
         internal static string ToolVersion(string probe, string decoder, CancellationToken cancel)
         {
+            return ToolVersionAt(Path.GetDirectoryName(typeof(Scanner).Assembly.Location), probe, decoder, cancel);
+        }
+
+        internal static string ToolVersionAt(string app, string probe, string decoder, CancellationToken cancel)
+        {
             try
             {
-                string app = Path.GetDirectoryName(typeof(Scanner).Assembly.Location);
                 var paths = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
                 paths.Add(Path.Combine(app, "FrameTwins.Metadata.exe"));
                 paths.Add(Path.Combine(app, "FrameTwins.Simd.dll"));
@@ -53,12 +57,12 @@ namespace FrameTwins
                     foreach (var dll in Directory.EnumerateFiles(Path.GetDirectoryName(executable), "*.dll"))
                         paths.Add(dll);
                 }
-                return Hash(w =>
+                var versions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                string installed = Hash(w =>
                 {
-#if REUSE_VERIFIED_116_FEATURES
-                    // The verified release still produces the same per-file samples and timelines.
-                    // Changes to matching rules are versioned separately in Fingerprint.
-                    w.Write(new Guid("685ee3d1-3a07-4b88-9487-c5296d008f36").ToByteArray());
+#if REUSE_VERIFIED_152_FEATURES
+                    // Preserve the published 1.52 key byte for byte on the first update.
+                    w.Write(FeatureContract.ToByteArray());
 #else
                     w.Write(typeof(Scanner).Module.ModuleVersionId.ToByteArray());
 #endif
@@ -73,12 +77,18 @@ namespace FrameTwins
                             {
                                 var version = MediaVersions.StreamVersion(file);
                                 if (version == null) throw new InvalidDataException();
-                                w.Write(version);
+                                versions.Add(p, version);
                             }
                         }
-                        catch (FileNotFoundException) { w.Write(""); }
+                        catch (FileNotFoundException) { versions.Add(p, ""); }
+                        w.Write(versions[p]);
                     }
                 });
+#if REUSE_VERIFIED_152_FEATURES
+                return CompatibleTools(app, probe, decoder, versions, installed, cancel);
+#else
+                return installed;
+#endif
             }
             catch (Exception ex) { if (!CacheError(ex)) throw; return null; }
         }
@@ -89,7 +99,9 @@ namespace FrameTwins
             return Hash(w =>
             {
                 w.Write((int)mode); w.Write(recursive); w.Write(tools);
-                w.Write("matching-main-content-1.49");
+                // Version comparison order and report layout independently of reusable
+                // per-video fingerprints, timelines and decoded frames.
+                w.Write("matching-main-content-1.60");
                 w.Write(roots.Length);
                 foreach (var root in roots.OrderBy(r => r, StringComparer.Ordinal)) w.Write(root ?? "");
                 w.Write(files.Count);
@@ -298,6 +310,14 @@ namespace FrameTwins
             WriteGroupList(w, result.ReviewSources, ids);
             w.Write(result.MissingSamples.Count);
             foreach (var file in result.MissingSamples) w.Write(fileIds[file]);
+            // No stale FFmpeg text. The caller must reproduce these no-signature
+            // outcomes with the current decoder before using the staged groups.
+            w.Write(result.RetrySamples.Count);
+            foreach (var sample in result.RetrySamples)
+            {
+                w.Write(fileIds[sample.Key]);
+                w.Write((byte)sample.Value);
+            }
             foreach (var source in members)
             {
                 if (source.CoveredFiles == null) continue;
@@ -431,6 +451,16 @@ namespace FrameTwins
                 var file = files[Bounded(r.ReadInt32(), 0, files.Count - 1)];
                 if (!result.MissingSamples.Add(file)) throw new InvalidDataException();
                 result.Warnings.Add(file.Path + ": " + Scanner.MissingFrameMessage);
+            }
+            int retries = Bounded(r.ReadInt32(), 0, files.Count - missing);
+            for (int i = 0; i < retries; i++)
+            {
+                cancel.ThrowIfCancellationRequested();
+                var file = files[Bounded(r.ReadInt32(), 0, files.Count - 1)];
+                var failure = (SampleFailure)Bounded(r.ReadByte(), (int)SampleFailure.IncompleteFrame, (int)SampleFailure.Vp9Packet);
+                if (result.MissingSamples.Contains(file) || result.RetrySamples.ContainsKey(file))
+                    throw new InvalidDataException();
+                result.RetrySamples.Add(file, failure);
             }
             result.Warnings.Sort(StringComparer.OrdinalIgnoreCase);
             for (int source; (source = r.ReadInt32()) != -1; )

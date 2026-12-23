@@ -61,31 +61,39 @@ namespace FrameTwins
 
         private static void SaveDescriptors(string path, string version, Frame[] frames, CancellationToken cancel)
         {
+            byte[] data = new byte[frames.Length * DescriptorBytes];
+            using (var writer = new BinaryWriter(new MemoryStream(data, true)))
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    if ((i & 255) == 0) cancel.ThrowIfCancellationRequested();
+                    Frame f = frames[i];
+                    writer.Write(f.Fast); writer.Write(f.Slow); writer.Write(f.X); writer.Write(f.Y);
+                    writer.Write(f.FastCount); writer.Write(f.SlowCount); writer.Write(f.Edges);
+                    writer.Write(f.Red); writer.Write(f.Green); writer.Write(f.Blue);
+                }
+            PublishDescriptors(path, version, data, 0, frames.Length, cancel, true);
+        }
+
+        private static void PublishDescriptors(string path, string version, byte[] data, int offset, int count,
+            CancellationToken cancel, bool replaceStale = false)
+        {
+            int length = count * DescriptorBytes;
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                byte[] data = new byte[frames.Length * DescriptorBytes];
-                using (var writer = new BinaryWriter(new MemoryStream(data, true)))
-                    for (int i = 0; i < frames.Length; i++)
-                    {
-                        if ((i & 255) == 0) cancel.ThrowIfCancellationRequested();
-                        Frame f = frames[i];
-                        writer.Write(f.Fast); writer.Write(f.Slow); writer.Write(f.X); writer.Write(f.Y);
-                        writer.Write(f.FastCount); writer.Write(f.SlowCount); writer.Write(f.Edges);
-                        writer.Write(f.Red); writer.Write(f.Green); writer.Write(f.Blue);
-                    }
                 using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 using (var output = new BinaryWriter(file))
                 using (var sha = SHA256.Create())
                 {
-                    output.Write(DescriptorVersion); output.Write(frames.Length);
+                    output.Write(DescriptorVersion); output.Write(count);
                     output.Write(Encoding.ASCII.GetBytes(version));
-                    output.Write(sha.ComputeHash(data));
-                    output.Write(data);
+                    output.Write(sha.ComputeHash(data, offset, length));
+                    output.Write(data, offset, length);
                 }
                 cancel.ThrowIfCancellationRequested();
-                // An overlapping scan may publish first. Either complete matching generation is usable.
-                if (File.Exists(path)) File.Replace(temp, path, null);
+                // A background batch must not replace a record published by
+                // another scan. Only the regular reader repairs stale entries.
+                if (replaceStale && File.Exists(path)) File.Replace(temp, path, null);
                 else File.Move(temp, path);
             }
             catch (Exception ex) { if (!CacheError(ex)) throw; }

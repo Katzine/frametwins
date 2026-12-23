@@ -110,11 +110,13 @@ namespace FrameTwins
                 int minStep = Math.Max(1, (int)Math.Floor(ratio) - 1), maxStep = (int)Math.Ceiling(ratio) + 1;
                 using (var clipFile = Hold(clip, cancel))
                 using (var sourceFile = Hold(source, cancel))
+                using (var pair = frames == null ? null : frames.OpenPair(decoder, clip, clipFps, clipLimit,
+                    source, seek, sourceFps, sourceLimit, cancel))
                 using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel))
                 {
                     deadline.CancelAfter(IdleMilliseconds);
-                    using (var shorter = new FrameReader(decoder, clip, 0, clipFps, clipLimit, deadline, frames))
-                    using (var longer = new FrameReader(decoder, source, seek, sourceFps, sourceLimit, deadline, frames))
+                    using (var shorter = new FrameReader(decoder, clip, 0, clipFps, clipLimit, deadline, pair == null ? null : pair.TakeClip()))
+                    using (var longer = new FrameReader(decoder, source, seek, sourceFps, sourceLimit, deadline, pair == null ? null : pair.TakeSource()))
                     {
                         var picture = new byte[PictureBytes];
                         var nearby = new NativePicture[offsets + 2];
@@ -353,6 +355,10 @@ namespace FrameTwins
                     CancellationTokenSource deadline, VerifiedFrameCache cache)
                     : this(decoder, video.Path, seek, fps, limit, deadline, null,
                         cache == null ? null : cache.Open(decoder, video, seek, fps, limit)) { }
+
+                internal FrameReader(string decoder, VideoItem video, double seek, double fps, int limit,
+                    CancellationTokenSource deadline, VerifiedFrameCache.Sequence sequence)
+                    : this(decoder, video.Path, seek, fps, limit, deadline, null, sequence) { }
 
                 internal FrameReader(string decoder, string path, double seek, double fps, int limit,
                     CancellationTokenSource deadline, string filter = null, bool grayscale = false)

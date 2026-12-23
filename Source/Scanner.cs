@@ -185,6 +185,8 @@ namespace FrameTwins
         internal bool HasIndirectVariantMembers;
     }
 
+    internal enum SampleFailure : byte { None, IncompleteFrame, Vp9Packet }
+
     public class ScanResult
     {
         public List<MatchGroup> Groups = new List<MatchGroup>();
@@ -192,6 +194,7 @@ namespace FrameTwins
         public List<string> Warnings = new List<string>();
         public int FilesSeen;
         internal readonly HashSet<VideoItem> MissingSamples = new HashSet<VideoItem>();
+        internal readonly Dictionary<VideoItem, SampleFailure> RetrySamples = new Dictionary<VideoItem, SampleFailure>();
     }
 
     public class ScanProgress
@@ -339,8 +342,17 @@ namespace FrameTwins
             var checkpoint = versioned && result.Warnings.Count == 0 ?
                 ScanCheckpoint.For(scope, mode, recursive, files, tools, cancel) : null;
             ScanResult saved;
-            if (checkpoint != null && checkpoint.TryLoad(files, cancel, out saved))
+            if (checkpoint != null && checkpoint.TryLoad(files, cancel, out saved) &&
+                ConfirmSampleFailures(saved, decoder, reporting, cancel))
             {
+                // The decoder retries can outlive the initial inventory. Recheck the entire
+                // scope and toolchain before returning any groups built from that inventory.
+                if (saved.RetrySamples.Count != 0)
+                {
+                    ScanResult changed = CheckInventory(checkpoint, scope, mode, recursive, files.Count, progress,
+                        cancel, retryChanges, allowHashScreen);
+                    if (changed != null) return changed;
+                }
                 reporting.Send("Restoring verified scan results", files.Count, files.Count);
                 cancel.ThrowIfCancellationRequested();
                 return saved;
@@ -365,8 +377,10 @@ namespace FrameTwins
             var frames = new PartialMatcher.VerifiedFrameCache();
             var pairs = new List<PartialPair>();
             var fullPairs = mode == ScanMode.Combined ? new List<PartialPair>() : null;
+            // Size buckets are an exact-copy optimization. Their first member can change
+            // when an unrelated same-size file disappears. Keep timeline order independent.
             var representatives = comparePictures && (mode == ScanMode.Partial || mode == ScanMode.Combined)
-                ? units.Where(u => u.Duration > 0).Select(u => u.First).ToList() : null;
+                ? units.Where(u => u.Duration > 0).Select(u => u.First).OrderBy(v => v.Path, Paths).ToList() : null;
             if (representatives != null && representatives.Count > 1)
             {
                 pairs = CompareWhileSampling(representatives, units, decoder, cache, result, reporting, cancel, fullPairs, out sets, frames);
@@ -458,31 +472,41 @@ namespace FrameTwins
             }
             result.Warnings.Sort(Paths);
             cancel.ThrowIfCancellationRequested();
-            if (checkpoint != null && result.Warnings.Count == result.MissingSamples.Count && files.All(f => f.ToolVersion != null))
+            if (checkpoint != null && result.Warnings.Count == result.MissingSamples.Count + result.RetrySamples.Count &&
+                files.All(f => f.ToolVersion != null))
             {
-                reporting.Send("Verifying completed scan", 0, files.Count);
-                var verification = new ScanResult();
-                var current = Discover(scope, recursive, verification, new Reporting(null), cancel);
-                if (verification.Warnings.Count == 0 && MediaVersions.Capture(current, cancel,
-                    done => reporting.Send("Verifying completed scan", done, current.Count)) &&
-                    checkpoint.Matches(scope, mode, recursive, current, ScanCheckpoint.ToolVersion(
-                        MediaTools.Find("ffprobe"), MediaTools.Find("ffmpeg"), cancel), cancel))
-                    checkpoint.Save(result, files, cancel);
-                else
-                {
-                    if (retryChanges)
-                    {
-                        reporting.Send("Rescanning changed files", 0, 0);
-                        return RunOnce(scope, mode, recursive, progress, cancel, false, allowHashScreen);
-                    }
-                    verification.FilesSeen = current.Count;
-                    Warn(verification, "The videos, scan folders or media tools kept changing. Run the scan again when they are ready.");
-                    verification.Warnings.Sort(Paths);
-                    return verification;
-                }
+                ScanResult changed = CheckInventory(checkpoint, scope, mode, recursive, files.Count, progress,
+                    cancel, retryChanges, allowHashScreen);
+                if (changed != null) return changed;
+                checkpoint.Save(result, files, cancel);
             }
             cancel.ThrowIfCancellationRequested();
             return result;
+        }
+
+        // A null result confirms the original inventory. Otherwise return the replacement
+        // scan or its warning, never the stale groups.
+        private static ScanResult CheckInventory(ScanCheckpoint checkpoint, string[] scope, ScanMode mode, bool recursive,
+            int count, IProgress<ScanProgress> progress, CancellationToken cancel, bool retryChanges, bool allowHashScreen)
+        {
+            var reporting = new Reporting(progress);
+            reporting.Send("Verifying completed scan", 0, count);
+            var verification = new ScanResult();
+            var current = Discover(scope, recursive, verification, new Reporting(null), cancel);
+            if (verification.Warnings.Count == 0 && MediaVersions.Capture(current, cancel,
+                done => reporting.Send("Verifying completed scan", done, current.Count)) &&
+                checkpoint.Matches(scope, mode, recursive, current, ScanCheckpoint.ToolVersion(
+                    MediaTools.Find("ffprobe"), MediaTools.Find("ffmpeg"), cancel), cancel))
+                return null;
+            if (retryChanges)
+            {
+                reporting.Send("Rescanning changed files", 0, 0);
+                return RunOnce(scope, mode, recursive, progress, cancel, false, allowHashScreen);
+            }
+            verification.FilesSeen = current.Count;
+            Warn(verification, "The videos, scan folders or media tools kept changing. Run the scan again when they are ready.");
+            verification.Warnings.Sort(Paths);
+            return verification;
         }
 
         private static void Warn(ScanResult result, string message)
@@ -959,6 +983,55 @@ namespace FrameTwins
             }
         }
 
+        private static SampleFailure RetryableSampleFailure(Unit unit, Exception error)
+        {
+            if (!(error is IOException) || error is CleanSampleEof || unit.MissingSample ||
+                unit.CachePath == null || unit.PathDependentFormat != null) return SampleFailure.None;
+            if (error.Message == MissingFrameMessage) return SampleFailure.IncompleteFrame;
+            if (String.Equals(unit.Codec, "vp9", StringComparison.OrdinalIgnoreCase) &&
+                error.Message.IndexOf("Error submitting packet to decoder: Invalid data found when processing input",
+                    StringComparison.OrdinalIgnoreCase) >= 0) return SampleFailure.Vp9Packet;
+            return SampleFailure.None;
+        }
+
+        private static bool ConfirmSampleFailures(ScanResult saved, string decoder, Reporting reporting, CancellationToken cancel)
+        {
+            if (saved.RetrySamples.Count == 0) return true;
+            if (decoder == null) return false;
+            var cache = new FingerprintCache();
+            int done = 0;
+            const string stage = "Rechecking incomplete video samples";
+            reporting.Send(stage, 0, saved.RetrySamples.Count);
+            var options = new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = Math.Min(3, Environment.ProcessorCount) };
+            var retries = Parallel.ForEach(saved.RetrySamples, options, (sample, loop) =>
+            {
+                var unit = new Unit();
+                unit.Copies.Add(sample.Key);
+                // A current, metadata-only fingerprint is required. A new signature or a
+                // clean EOF from a subsequent scan must go through normal matching.
+                if (!cache.TryRead(unit) || unit.Signature != null || unit.MissingSample) { loop.Stop(); return; }
+                try
+                {
+                    Sample(unit, decoder, cancel);
+                    // Recovered a signature. Discard the staged groups and compare afresh.
+                    loop.Stop();
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    if (!FileError(ex)) throw;
+                    if (RetryableSampleFailure(unit, ex) != sample.Value) { loop.Stop(); return; }
+                    // The absence of a signature is unchanged. Report today's diagnostics,
+                    // including the current decoder's message rather than replaying old text.
+                    Warn(saved, sample.Key.Path + ": " + ex.Message);
+                }
+                reporting.Send(stage, Interlocked.Increment(ref done), saved.RetrySamples.Count);
+            });
+            if (!retries.IsCompleted) return false;
+            saved.Warnings.Sort(Paths);
+            return true;
+        }
+
         private static List<List<Unit>> VisualSets(List<Unit> units, string decoder, FingerprintCache cache,
             ScanResult result, Reporting reporting, CancellationToken cancel)
         {
@@ -1015,10 +1088,16 @@ namespace FrameTwins
                         cache.Write(unit);
                     }
                     Warn(result, unit.First.Path + ": " + ex.Message);
-                    // Only reproduce the same verified clean EOF that the per-file
-                    // sample cache can reuse. Transient decoder errors must retry.
+                    // Only clean EOF is reusable without a retry. For specific incomplete
+                    // samples store a retry obligation, never a negative fingerprint.
                     if (unit.MissingSample && ex.Message == MissingFrameMessage && unit.CachePath != null)
                         lock (result.MissingSamples) result.MissingSamples.Add(unit.First);
+                    else
+                    {
+                        var failure = RetryableSampleFailure(unit, ex);
+                        if (failure != SampleFailure.None)
+                            lock (result.RetrySamples) result.RetrySamples.Add(unit.First, failure);
+                    }
                 }
                 reporting.Send("Sampling video frames", Interlocked.Increment(ref done), candidates.Count);
             });
@@ -1267,6 +1346,8 @@ namespace FrameTwins
         private const string SampleOptions = "-hide_banner -nostdin -loglevel error ";
         private const string SampleInputOptions = "-protocol_whitelist file,pipe -threads 1 ";
         private const string SampleScale = "scale=16:12:flags=area";
+        // Five independent decoders can occupy over 750 MiB per worker at 4K.
+        private const long MaxFiveSeekPixels = 1920L * 1080;
         internal const string MissingFrameMessage = "A sample position contained no complete video frame.";
 
         private sealed class CleanSampleEof : IOException
@@ -1282,9 +1363,6 @@ namespace FrameTwins
 
         private static byte[] Sample(Unit unit, string tool, CancellationToken cancel)
         {
-            var bytes = new byte[SignatureBytes];
-            var recoveryTime = new Stopwatch();
-            var attempt = new SampleAttempt();
             double latest = Math.Max(0, unit.Duration - unit.FrameInterval * 1.1);
             var times = new List<double>(Positions.Length);
             foreach (double position in Positions)
@@ -1292,6 +1370,21 @@ namespace FrameTwins
                 double at = Math.Min(unit.Duration * position, latest);
                 if (times.Count == 0 || at != times[times.Count - 1]) times.Add(at);
             }
+            if (times.Count == Positions.Length && unit.PathDependentFormat == null &&
+                unit.Width > 0 && unit.Height > 0 && (long)unit.Width * unit.Height <= MaxFiveSeekPixels)
+            {
+                // Use the identical seeks and RGB filters. A failed speculative run
+                // must not affect the fallback's clean-EOF decision or recovery budget.
+                try
+                {
+                    byte[] all = TrySampleBatch(unit, times, 0, times.Count, tool, cancel, new SampleAttempt());
+                    if (all != null) return all;
+                }
+                catch (System.ComponentModel.Win32Exception) { cancel.ThrowIfCancellationRequested(); }
+            }
+            var bytes = new byte[SignatureBytes];
+            var recoveryTime = new Stopwatch();
+            var attempt = new SampleAttempt();
             for (int first = 0; first < times.Count; )
             {
                 int count = Math.Min(first == 0 ? 2 : 3, times.Count - first);

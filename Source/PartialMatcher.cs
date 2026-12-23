@@ -683,7 +683,8 @@ namespace FrameTwins
             public Hit(int video, int frame) { Video = video; Frame = frame; }
         }
 
-        // Most six-channel keys have just one hit. Only repeated keys need a list and a reservoir.
+        // Singletons stay inline. Repeated keys hold consecutive, independently sampled
+        // runs by source. Only the last run can change while the batch is being built.
         private struct Bucket
         {
             public Hit First;
@@ -693,7 +694,7 @@ namespace FrameTwins
         private sealed class RepeatedHits
         {
             public readonly List<Hit> Hits = new List<Hit>(2);
-            public int Seen = 1;
+            public int LastVideo, Start, Seen = 1;
         }
 
         // The callback can inspect the same raw timelines before temporary records are released.
@@ -738,7 +739,8 @@ namespace FrameTwins
                 catch (Exception ex) { if (!Recoverable(ex)) throw; cache = null; }
                 var timelines = new Timeline[representatives.Count];
                 var warnings = new string[representatives.Count];
-                var options = new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = 6 };
+                var acceleration = new TimelineAcceleration();
+                var options = new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = TimelineWorkers };
                 var progressGate = new object();
                 int done = 0;
                 Report(progress, stage, 0, representatives.Count);
@@ -750,21 +752,27 @@ namespace FrameTwins
                     return video.Duration * Math.Max(1, video.Width) * Math.Max(1, video.Height) *
                         (video.FrameRate > 0 ? video.FrameRate : 30);
                 }).ToArray();
-                Parallel.ForEach(Partitioner.Create(order, true), options, i =>
+                acceleration.Plan(order.Select(i => representatives[i]));
+                using (var scenes = new SceneVariantMatcher.ScenePipeline(cancel))
                 {
-                    VideoItem video = representatives[i];
-                    try
+                    Parallel.ForEach(Partitioner.Create(order, true), options, i =>
                     {
-                        timelines[i] = ReadTimeline(video, decoder, cache, temp, cancel);
-                    }
-                    catch (Exception ex)
-                    {
-                        if (!Recoverable(ex)) throw;
-                        warnings[i] = video.Path + (fullLength ? " (full-length scene matching): " : " (partial matching): ") + ex.Message;
-                    }
-                    if (progress != null)
-                        lock (progressGate) Report(progress, stage, ++done, representatives.Count);
-                });
+                        VideoItem video = representatives[i];
+                        try
+                        {
+                            timelines[i] = ReadTimeline(video, decoder, cache, temp, cancel, acceleration, scenes);
+                        }
+                        catch (Exception ex)
+                        {
+                            if (!Recoverable(ex)) throw;
+                            warnings[i] = video.Path + (fullLength ? " (full-length scene matching): " : " (partial matching): ") + ex.Message;
+                        }
+                        finally { acceleration.FinishAdmission(video); }
+                        if (progress != null)
+                            lock (progressGate) Report(progress, stage, ++done, representatives.Count);
+                    });
+                }
+                cancel.ThrowIfCancellationRequested();
                 // Both matchers and the warning list receive files in the original scan order.
                 foreach (string warning in warnings) if (warning != null) warn(warning);
                 var list = timelines.Where(line => line != null).ToList();
@@ -833,7 +841,8 @@ namespace FrameTwins
             return peers == null ? list : peers.Where(byVideo.ContainsKey).Select(video => byVideo[video]).ToList();
         }
 
-        private static Timeline ReadTimeline(VideoItem video, string decoder, string cache, Lazy<string> temp, CancellationToken cancel)
+        private static Timeline ReadTimeline(VideoItem video, string decoder, string cache, Lazy<string> temp,
+            CancellationToken cancel, TimelineAcceleration acceleration, SceneVariantMatcher.ScenePipeline scenes)
         {
             cancel.ThrowIfCancellationRequested();
             if (!(video.Duration >= 3)) return null;
@@ -847,6 +856,7 @@ namespace FrameTwins
                 int frames;
                 string rawVersion = TimelineProof.Verify(path, FrameBytes, MaxFrames, out frames);
                 const int minimumFrames = Rate * 3;
+                byte[] data = null;
                 if (frames == 0)
                 {
                     // Older readers expect every regular .timeline record to have at least
@@ -855,8 +865,15 @@ namespace FrameTwins
                     int shortFrames;
                     if (TimelineProof.Verify(shortPath, FrameBytes, minimumFrames - 1, out shortFrames) != null)
                         return null;
-                    bool cleanDecode;
-                    byte[] data = Decode(video, decoder, cancel, out cleanDecode);
+                    var old = TryLegacyTimeline(video, decoder, cache, cancel);
+                    if (old != null)
+                    {
+                        scenes.Offer(old.File, old.RawVersion, old.Frames, null);
+                        return old;
+                    }
+                    data = acceleration.TryDecode(video, decoder, cache, cancel);
+                    bool cleanDecode = data != null;
+                    if (data == null) data = acceleration.DecodeSoftware(video, decoder, cancel, out cleanDecode);
                     if (held == null) Stable(video, cancel);
                     frames = data.Length / FrameBytes;
                     if (frames < minimumFrames)
@@ -871,6 +888,7 @@ namespace FrameTwins
                         File.WriteAllBytes(path, data);
                     }
                 }
+                scenes.Offer(path, rawVersion, frames, data);
                 return new Timeline { Video = video, File = path, Frames = frames, RawVersion = rawVersion };
             }
         }
@@ -967,8 +985,27 @@ namespace FrameTwins
         private static byte[] Decode(VideoItem video, string decoder, CancellationToken cancel, out bool cleanDecode)
         {
             int limit = (int)Math.Min(MaxFrames, Math.Ceiling(video.Duration * Rate) + 4);
-            string args = "-nostdin -hide_banner -loglevel error -protocol_whitelist file,pipe -threads 2 -i \"" +
-                video.Path + "\" -map 0:V:0 -an -sn -dn -filter_threads 1 -vf setpts=PTS-STARTPTS,fps=4,scale=12:8:flags=area " +
+            return DecodeFrames(video, decoder, limit, "", "", cancel, out cleanDecode);
+        }
+
+        // A minute of 4K120 contains twice as much work as a minute of 4K60.
+        // This sets the software time allowance and the hard GPU deadline.
+        private static double DecodeBudget(VideoItem video, bool hardware)
+        {
+            double load = (double)video.Width * video.Height * video.FrameRate / (3840.0 * 2160 * 60);
+            if (!(load > 0) || Double.IsInfinity(load)) load = 0;
+            return hardware
+                ? Math.Min(3600, Math.Max(30, 15 + video.Duration * Math.Max(.65, load)))
+                : Math.Min(7200, Math.Max(75, 45 + video.Duration * Math.Max(1, load)));
+        }
+
+        private static byte[] DecodeFrames(VideoItem video, string decoder, int limit, string inputOptions,
+            string transfer, CancellationToken cancel, out bool cleanDecode, int threads = 2)
+        {
+            string args = "-nostdin -hide_banner -loglevel error -protocol_whitelist file,pipe " + inputOptions +
+                "-threads " + threads.ToString(CultureInfo.InvariantCulture) + " -i \"" + video.Path +
+                "\" -map 0:V:0 -an -sn -dn -filter_threads 1 " +
+                "-vf setpts=PTS-STARTPTS,fps=4," + transfer + "scale=12:8:flags=area " +
                 "-frames:v " + limit.ToString(CultureInfo.InvariantCulture) + " -threads 1 -pix_fmt rgb24 -f rawvideo pipe:1";
             var start = new ProcessStartInfo(decoder, args) { UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true };
@@ -997,7 +1034,11 @@ namespace FrameTwins
                     using (timeout.Token.Register(delegate { Stop(process); }))
                     using (var raw = new MemoryStream())
                     {
-                        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Min(7200, Math.Max(75, 45 + video.Duration))));
+                        bool hardware = inputOptions.Length != 0;
+                        var deadline = new DecodeDeadline(DecodeBudget(video, hardware), hardware,
+                            limit >= 3 * Rate, video.Duration);
+                        var clock = Stopwatch.StartNew();
+                        timeout.CancelAfter(TimeSpan.FromSeconds(deadline.Due));
                         process.BeginErrorReadLine();
                         byte[] buffer = new byte[32768];
                         int n;
@@ -1005,11 +1046,19 @@ namespace FrameTwins
                         while ((n = output.Read(buffer, 0, buffer.Length)) != 0)
                         {
                             if (raw.Length + n > limit * FrameBytes) throw new IOException("Decoded timeline is too large.");
+                            long previousFrames = raw.Length / FrameBytes;
                             raw.Write(buffer, 0, n);
+                            if (raw.Length / FrameBytes > previousFrames)
+                            {
+                                double elapsed = clock.Elapsed.TotalSeconds;
+                                if (deadline.OnSample(elapsed))
+                                    timeout.CancelAfter(TimeSpan.FromSeconds(deadline.Due - elapsed));
+                            }
                         }
                         process.WaitForExit();
                         cancel.ThrowIfCancellationRequested();
-                        if (timeout.IsCancellationRequested) throw new IOException("Timed out while reading the video timeline.");
+                        if (timeout.IsCancellationRequested || clock.Elapsed.TotalSeconds >= deadline.Due)
+                            throw new IOException("Timed out while reading the video timeline.");
                         if (process.ExitCode != 0 || raw.Length == 0 || raw.Length % FrameBytes != 0)
                         {
                             if (vp8PacketFailure) throw new IOException("FFmpeg could not decode the VP8 packets needed to compare this video's timeline.");
@@ -1165,6 +1214,8 @@ namespace FrameTwins
                 if (witness.Duration - other >= PartialEdgeMatches.LongBumper + 4) TrackPlacement(middles, placement.Witness, placement);
                 if (tail <= 2) TrackPlacement(endings, placement.Source, placement);
             }
+            // MaxPlacements bounds the work per witness. A library-wide cutoff
+            // here would discard confirmed placements when unrelated files go away.
             var candidates = new Dictionary<long, PartialPair>();
             foreach (var group in middles)
             {
@@ -1194,9 +1245,6 @@ namespace FrameTwins
                     if (!confirmed) continue;
                     candidates.Add(key, new PartialPair { A = lines[x.Source].Video, B = lines[y.Source].Video,
                         StartA = startX, StartB = startY, Seconds = length });
-                    // Keep supplemental verification linear in the library size even
-                    // when a large collection repeats the same sequence in compilations.
-                    if (candidates.Count > 2L * lines.Count) return;
                 }
             }
             if (candidates.Count == 0) return;
@@ -1418,8 +1466,6 @@ namespace FrameTwins
         private static void Index(Dictionary<uint, Bucket> index, Timeline line, int video, CancellationToken cancel)
         {
             int stride = Math.Max(1, (line.Frames + BatchFrames - 1) / BatchFrames);
-            var reservoir = new Random(video + 19);
-            var gradedReservoir = new Random(video + 91);
             for (int frame = 0; frame < line.Frames; frame += stride)
             {
                 if ((frame % 128) < stride) cancel.ThrowIfCancellationRequested();
@@ -1427,14 +1473,14 @@ namespace FrameTwins
                 uint order = line.Dark[frame].PictureOrder;
                 if (order != 0 && (frame / stride) % Rate == 0)
                     for (int band = 0; band < 2; band++)
-                        AddHit(index, GradedKey(order, band), video, frame, gradedReservoir);
+                        AddHit(index, GradedKey(order, band), video, frame, true);
                 if (!Anchor(line.Data, line.Dark, frame, line.Frames)) continue;
                 for (int b = 0; b < Bands.Length; b++)
-                    AddHit(index, Key(line.Data, pos, b), video, frame, reservoir);
+                    AddHit(index, Key(line.Data, pos, b), video, frame, false);
             }
         }
 
-        private static void AddHit(Dictionary<uint, Bucket> index, uint key, int video, int frame, Random reservoir)
+        private static void AddHit(Dictionary<uint, Bucket> index, uint key, int video, int frame, bool graded)
         {
             Bucket bucket;
             if (!index.TryGetValue(key, out bucket))
@@ -1444,17 +1490,35 @@ namespace FrameTwins
             }
             if (bucket.Repeated == null)
             {
-                bucket.Repeated = new RepeatedHits();
+                bucket.Repeated = new RepeatedHits { LastVideo = bucket.First.Video };
                 bucket.Repeated.Hits.Add(bucket.First);
                 index[key] = bucket;
             }
             var repeated = bucket.Repeated;
-            repeated.Seen++;
-            if (repeated.Hits.Count < MaxBucket) repeated.Hits.Add(new Hit(video, frame));
+            if (repeated.LastVideo != video)
+            {
+                repeated.LastVideo = video;
+                repeated.Start = repeated.Hits.Count;
+                repeated.Seen = 0;
+            }
+            int seen = ++repeated.Seen;
+            if (graded && seen > 192)
+            {
+                // An uninformative colour-order key in one source must not
+                // suppress evidence for that key in any other source.
+                if (seen == 193) repeated.Hits.RemoveRange(repeated.Start, MaxBucket);
+                return;
+            }
+            if (seen <= MaxBucket) repeated.Hits.Add(new Hit(video, frame));
             else
             {
-                int replacement = reservoir.Next(repeated.Seen);
-                if (replacement < MaxBucket) repeated.Hits[replacement] = new Hit(video, frame);
+                // Deterministic reservoir draw using only the key and occurrence
+                // within this source, independent of file number and batch.
+                uint draw = unchecked(key + 0x9e3779b9u * (uint)seen);
+                draw = unchecked((draw ^ (draw >> 16)) * 0x85ebca6bu);
+                draw = unchecked((draw ^ (draw >> 13)) * 0xc2b2ae35u);
+                int replacement = (int)(((ulong)(draw ^ (draw >> 16)) * (uint)seen) >> 32);
+                if (replacement < MaxBucket) repeated.Hits[repeated.Start + replacement] = new Hit(video, frame);
             }
         }
 
@@ -1605,7 +1669,7 @@ namespace FrameTwins
                     for (int h = 0; h < count; h++)
                     {
                         Hit hit = bucket.Repeated == null ? bucket.First : bucket.Repeated.Hits[h];
-                        if (hit.Video >= queryIndex) continue;
+                        if (hit.Video >= queryIndex) break;
                         if (finalBoundaries && !edges.ContainsKey(hit.Video)) continue;
                         int delta = hit.Frame - q;
                         long diagonal = ((long)hit.Video << 32) | (uint)delta;
