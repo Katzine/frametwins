@@ -40,8 +40,8 @@ Build-NativeHelper 'VectorScores.c' 'FrameTwins.Simd.dll' @('/LD') @()
 if (Test-Path -LiteralPath (Join-Path $ffInclude 'libavformat\avformat.h')) {
     Build-NativeHelper 'MetadataReader.c' 'FrameTwins.Metadata.exe' @("/I$ffInclude") @('/SUBSYSTEM:CONSOLE')
     if ((Test-Path -LiteralPath (Join-Path $ffInclude 'libavfilter\avfilter.h')) -and [version]$toolName -ge [version]'14.39') {
-        Build-NativeHelper 'TimelineValidator.c' 'FrameTwins.Validate.exe' @("/I$ffInclude") @('/SUBSYSTEM:CONSOLE')
-        Get-Item -LiteralPath (Join-Path $OutputDirectory 'FrameTwins.Validate.exe')
+        Build-NativeHelper 'TimelineValidator.c' 'FrameTwins.Validate2.exe' @("/I$ffInclude") @('/SUBSYSTEM:CONSOLE')
+        Get-Item -LiteralPath (Join-Path $OutputDirectory 'FrameTwins.Validate2.exe')
     }
 } else {
     Write-Output 'FFmpeg development headers are unavailable. The finder can use FFprobe directly.'

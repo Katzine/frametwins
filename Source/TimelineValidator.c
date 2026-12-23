@@ -65,7 +65,7 @@ static void log_message(void *ctx, int level, const char *message, va_list args)
 }
 
 #define RATE 4
-#define LIMIT (3600 * RATE + 4)
+#define LIMIT (7200 * RATE + 4)
 #define LOOKAHEAD 128
 #define MAX_QUEUED (32 * 1024 * 1024)
 static const AVRational hz = { 1, RATE };

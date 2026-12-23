@@ -1,6 +1,6 @@
-FrameTwins — Video comparison 1.60
+FrameTwins — Video comparison 1.61
 Copyright 2026 Katzine. MIT + NO CLAUDE License (MITNC-1.0)
-https://github.com/Katzine/frametwins/blob/v1.60/LICENSE.md
+https://github.com/Katzine/frametwins/blob/v1.61/LICENSE.md
 
 Open FrameTwins.exe and add one or more folders. Choose Find duplicate videos
 to check for exact copies, re-encodes, scene variants and partial matches in one
@@ -266,9 +266,9 @@ change journal before reusing cached SHA-256 digests, samples, or timelines.
 Replacing or rewriting a file invalidates its old data even if its size and
 modification time stay the same. Scans refresh older cached samples automatically.
 Compatible updates reuse these records. For the first update from 1.52, keep the
-existing FFmpeg and native helper files in place through the next scan. FrameTwins 1.60 can also recognize identical copies of those tools
-in a new installation. Changes to the decoder or incompatible scan formats require a fresh
-analysis. The cache stays local to your Windows account.
+existing FFmpeg and native helper files in place through the next scan.
+FrameTwins can recognize identical copies of those tools in a new installation.
+A different decoder or incompatible scan format requires a fresh analysis. The cache stays local to your Windows account.
 
 When a previous installation has been verified on this PC, the finder can
 recover older H.264 and HEVC timelines up to 1080p by pixel count. Recovery
@@ -279,16 +279,22 @@ During scene matching, FrameTwins can retain 32 to 576 MiB of motion and
 edge data in memory depending on available RAM. It reduces this allowance
 under memory pressure and checks the underlying timelines before reuse.
 
-With a compatible FFmpeg build and driver, one worker can use NVIDIA, AMD
-or Intel hardware decoding for demanding H.264 and HEVC videos.
-The finder checks every sample against a verified CPU timeline when available. With NVIDIA and a separate AMD or Intel decoder,
-FrameTwins automatically chooses how to verify each video. It can compare
+With a compatible FFmpeg build and driver, FrameTwins can use NVIDIA, AMD
+or Intel hardware decoding for eligible H.264 and HEVC videos up to two
+hours long. Longer videos use the CPU. The finder checks samples against
+a verified CPU timeline when available. With NVIDIA and a separate AMD
+or Intel decoder, FrameTwins automatically chooses how to verify each video. It can compare
 both GPUs' full outputs and check the opening on the CPU, or use one GPU
 with software verification. The choice depends on the video and the time
 each method took on similar files in this scan. Timings reset on each scan.
 
-When the GPU is busy, the most demanding waiting clip gets first chance
-at the next opening. The wait lasts at most two seconds. Heavy H.264 and
+A separate queue gives an available GPU the most demanding eligible video
+while software workers continue with other files. On a two-GPU system the
+primary decoder can start one more video while the previous verification
+finishes. Each video must pass its own checks before any samples are saved.
+Failed hardware checks trigger a new two-thread CPU decode from the start.
+
+Heavy H.264 and
 HEVC videos can use four CPU decoding threads when there is room in the
 scan's thread budget. If this decode reports errors or returns an unexpected
 sample count, the finder restarts from the beginning with two threads.
@@ -298,7 +304,7 @@ keep arriving. It stops after 75 seconds without a new sample once the
 initial allowance has elapsed. Each attempt is capped at twice the
 workload-based allowance or two hours, whichever comes first.
 
-For one-GPU verification, FrameTwins.Validate.exe checks whether enough intermediate
+For one-GPU verification, FrameTwins.Validate2.exe checks whether enough intermediate
 frames can be skipped safely. The CPU still decodes every required picture
 and its dependencies. All four samples per second must agree with the GPU
 byte for byte. This path needs compatible FFmpeg shared libraries and a
@@ -344,7 +350,8 @@ Each check is tied to both file versions, their order, the tested offset,
 the timing information and the media tools. Unsupported inputs bypass reuse.
 During large comparisons the app can use up to 768 MiB of additional memory
 for frequently reused timeline data, depending on available memory.
-The finder can sample frames and decode up to six timelines concurrently.
+The finder can work on up to six timelines at once. With two supported GPUs,
+one extra video can start while the previous check finishes.
 It starts the estimated longest jobs first and compares the results in their
 original order. Up to four workers compare scenes. Each video contributes
 its own sample of repeated frames, so removing unrelated files does not
@@ -368,13 +375,13 @@ including WebM. The finder uses ffprobe directly for other formats and when the
 helper or compatible FFmpeg libraries are unavailable.
 
 The source is in the repository's Source folder at
-https://github.com/Katzine/frametwins/tree/v1.60/Source
+https://github.com/Katzine/frametwins/tree/v1.61/Source
 Run Source\build.ps1 in PowerShell to rebuild the finder
 using the Windows .NET Framework compiler. Building the optional native helpers
 also requires the Visual C++ build tools and Windows SDK. The metadata and
 single-GPU validation helpers use FFmpeg development headers. The validator
 also needs libavfilter headers and MSVC 14.39 or newer. Keep the matching
-FrameTwins.Validate.exe next to FrameTwins.exe when distributing this build.
+FrameTwins.Validate2.exe next to FrameTwins.exe when distributing this build.
 To rebuild the Rust matcher, use an x64 MSVC Rust toolchain with rustc.exe
 on PATH or supply -RustCompiler with its full path to Source\build.ps1.
 Without rustc the build uses the C# matcher by default. To reuse the shipped

@@ -740,7 +740,6 @@ namespace FrameTwins
                 var timelines = new Timeline[representatives.Count];
                 var warnings = new string[representatives.Count];
                 var acceleration = new TimelineAcceleration();
-                var options = new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = TimelineWorkers };
                 var progressGate = new object();
                 int done = 0;
                 Report(progress, stage, 0, representatives.Count);
@@ -752,22 +751,22 @@ namespace FrameTwins
                     return video.Duration * Math.Max(1, video.Width) * Math.Max(1, video.Height) *
                         (video.FrameRate > 0 ? video.FrameRate : 30);
                 }).ToArray();
-                acceleration.Plan(order.Select(i => representatives[i]));
                 using (var scenes = new SceneVariantMatcher.ScenePipeline(cancel))
                 {
-                    Parallel.ForEach(Partitioner.Create(order, true), options, i =>
+                    acceleration.Run(representatives, order, cancel, job =>
                     {
+                        int i = job.Index;
                         VideoItem video = representatives[i];
                         try
                         {
-                            timelines[i] = ReadTimeline(video, decoder, cache, temp, cancel, acceleration, scenes);
+                            timelines[i] = ReadTimeline(video, decoder, cache, temp, cancel, acceleration, scenes, job);
+                            if (job.Retry) return; // no result or progress until the full software retry finishes
                         }
                         catch (Exception ex)
                         {
                             if (!Recoverable(ex)) throw;
                             warnings[i] = video.Path + (fullLength ? " (full-length scene matching): " : " (partial matching): ") + ex.Message;
                         }
-                        finally { acceleration.FinishAdmission(video); }
                         if (progress != null)
                             lock (progressGate) Report(progress, stage, ++done, representatives.Count);
                     });
@@ -842,7 +841,8 @@ namespace FrameTwins
         }
 
         private static Timeline ReadTimeline(VideoItem video, string decoder, string cache, Lazy<string> temp,
-            CancellationToken cancel, TimelineAcceleration acceleration, SceneVariantMatcher.ScenePipeline scenes)
+            CancellationToken cancel, TimelineAcceleration acceleration, SceneVariantMatcher.ScenePipeline scenes,
+            TimelineAcceleration.Job job)
         {
             cancel.ThrowIfCancellationRequested();
             if (!(video.Duration >= 3)) return null;
@@ -853,27 +853,41 @@ namespace FrameTwins
                 if (held == null) Stable(video, cancel);
                 string key = cache == null ? null : MediaVersions.FeatureKey(video);
                 string path = key == null ? null : Path.Combine(cache, key + ".timeline");
-                int frames;
-                string rawVersion = TimelineProof.Verify(path, FrameBytes, MaxFrames, out frames);
+                int frames = 0;
+                string rawVersion = job.RequireFullCpu ? null : TimelineProof.Verify(path, FrameBytes, MaxFrames, out frames);
                 const int minimumFrames = Rate * 3;
                 byte[] data = null;
                 if (frames == 0)
                 {
-                    // Older readers expect every regular .timeline record to have at least
-                    // three seconds of video. Keep a verified short result in its own slot.
+                    bool cleanDecode;
                     string shortPath = path == null ? null : Path.ChangeExtension(path, ".short.timeline");
-                    int shortFrames;
-                    if (TimelineProof.Verify(shortPath, FrameBytes, minimumFrames - 1, out shortFrames) != null)
-                        return null;
-                    var old = TryLegacyTimeline(video, decoder, cache, cancel);
-                    if (old != null)
+                    if (job.RequireFullCpu)
                     {
-                        scenes.Offer(old.File, old.RawVersion, old.Frames, null);
-                        return old;
+                        // Discard the entire failed hardware result. The reference
+                        // decoder starts at zero, with no cache or boosted attempt.
+                        data = Decode(video, decoder, cancel, out cleanDecode);
                     }
-                    data = acceleration.TryDecode(video, decoder, cache, cancel);
-                    bool cleanDecode = data != null;
-                    if (data == null) data = acceleration.DecodeSoftware(video, decoder, cancel, out cleanDecode);
+                    else
+                    {
+                        // Older readers expect every regular .timeline record to have at least
+                        // three seconds of video. Keep a verified short result in its own slot.
+                        int shortFrames;
+                        if (TimelineProof.Verify(shortPath, FrameBytes, minimumFrames - 1, out shortFrames) != null)
+                            return null;
+                        var old = TryLegacyTimeline(video, decoder, cache, cancel);
+                        if (old != null)
+                        {
+                            scenes.Offer(old.File, old.RawVersion, old.Frames, null);
+                            return old;
+                        }
+                        if (job.Hardware)
+                        {
+                            data = acceleration.TryDecode(job, video, decoder, cache, cancel);
+                            if (data == null) { job.Retry = true; return null; }
+                            cleanDecode = true;
+                        }
+                        else data = acceleration.DecodeSoftware(video, decoder, cancel, out cleanDecode);
+                    }
                     if (held == null) Stable(video, cancel);
                     frames = data.Length / FrameBytes;
                     if (frames < minimumFrames)
@@ -995,7 +1009,7 @@ namespace FrameTwins
             double load = (double)video.Width * video.Height * video.FrameRate / (3840.0 * 2160 * 60);
             if (!(load > 0) || Double.IsInfinity(load)) load = 0;
             return hardware
-                ? Math.Min(3600, Math.Max(30, 15 + video.Duration * Math.Max(.65, load)))
+                ? Math.Min(video.Duration > 3600 ? 7200 : 3600, Math.Max(30, 15 + video.Duration * Math.Max(.65, load)))
                 : Math.Min(7200, Math.Max(75, 45 + video.Duration * Math.Max(1, load)));
         }
 

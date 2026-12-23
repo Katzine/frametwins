@@ -13,7 +13,7 @@ namespace FrameTwins
 {
     internal static partial class PartialMatcher
     {
-        // Per scan. Only the owner of the GPU slot can update device or timing state.
+        // Per scan. One primary decoder and one independent verification decoder.
         private sealed partial class TimelineAcceleration
         {
             private readonly string probe = MediaTools.Find("ffprobe");
@@ -23,9 +23,9 @@ namespace FrameTwins
             private const string Strict = "-xerror -err_detect explode ";
             private const string Nvidia = Strict + "-hwaccel cuda -hwaccel_output_format cuda ";
             private static readonly string AppDirectory = Path.GetDirectoryName(typeof(PartialMatcher).Assembly.Location);
-            private static readonly string Validator = Path.Combine(AppDirectory, "FrameTwins.Validate.exe");
+            private static readonly string Validator = Path.Combine(AppDirectory, "FrameTwins.Validate2.exe");
 
-            // Only the holder of the hardware slot reads or updates these estimates.
+            // A previous verification may finish during the next dispatch. Protect route state with gate.
             // Learn on separate clips, never decode a clip twice to time the routes.
             private readonly Dictionary<string, RouteTimes> timings = new Dictionary<string, RouteTimes>();
             private sealed class RouteTimes
@@ -63,12 +63,13 @@ namespace FrameTwins
                     sinceTrial = 0;
                 }
 
-                internal void Verified(bool usedSingle, double cost)
+                internal void Verified(bool usedSingle, double cost, bool waited)
                 {
+                    sinceTrial = usedSingle == preferSingle ? sinceTrial + 1 : 0;
+                    if (waited) return;
                     double old = usedSingle ? single : dual;
                     double estimate = old == 0 ? cost : .75 * old + .25 * cost;
                     if (usedSingle) single = estimate; else dual = estimate;
-                    sinceTrial = usedSingle == preferSingle ? sinceTrial + 1 : 0;
                     // Require a clear lead before changing the preferred route.
                     if (single > 0 && dual > 0)
                     {
@@ -83,7 +84,7 @@ namespace FrameTwins
                 if (v.ExternalMediaDependencies || v.NeedsContentProof || v.MediaVersion == null || v.ToolVersion == null ||
                     (v.Codec != "h264" && v.Codec != "hevc") || v.Width < 128 || v.Height < 128 ||
                     v.Width > 3840 || v.Height > 3840 || (v.Width & 1) != 0 || (v.Height & 1) != 0 ||
-                    !(v.FrameRate >= 15 && v.FrameRate <= 120.01) || !(v.Duration >= 12 && v.Duration <= 3600) ||
+                    !(v.FrameRate >= 15 && v.FrameRate <= 120.01) || !(v.Duration >= 12 && v.Duration <= 7200) ||
                     (double)v.Width * v.Height * v.Duration * v.FrameRate < 1800000000L) return false;
                 string ext = Path.GetExtension(v.Path).ToLowerInvariant();
                 return ext == ".mp4" || ext == ".mkv" || ext == ".mov" || ext == ".m4v";
@@ -167,7 +168,7 @@ namespace FrameTwins
                 return bytes;
             }
 
-            private static byte[] CrossCheck(VideoItem v, string decoder, int limit, string other,
+            private byte[] CrossCheck(Job job, VideoItem v, string decoder, int limit, string other,
                 string transfer, CancellationToken cancel)
             {
                 // Run both decoders together to share the filesystem cache. Cancel
@@ -178,9 +179,20 @@ namespace FrameTwins
                     {
                         try
                         {
-                            var bytes = Hardware(v, decoder, limit, other, transfer, pair.Token);
-                            if (bytes == null) pair.Cancel();
-                            return bytes;
+                            // The next primary may overlap the previous verifier.
+                            // Never launch two checks on the same physical device.
+                            if (!verifierSlot.Wait(0, pair.Token))
+                            {
+                                job.WaitedForVerifier = true;
+                                verifierSlot.Wait(pair.Token);
+                            }
+                            try
+                            {
+                                var bytes = Hardware(v, decoder, limit, other, transfer, pair.Token);
+                                if (bytes == null) pair.Cancel();
+                                return bytes;
+                            }
+                            finally { verifierSlot.Release(); }
                         }
                         catch (Exception ex)
                         {
@@ -194,6 +206,9 @@ namespace FrameTwins
                     {
                         gpu = Hardware(v, decoder, limit, Nvidia, transfer, pair.Token);
                         if (gpu == null) return null;
+                        // Release only the primary device. All bytes stay local
+                        // to this job until BOTH independent checks succeed.
+                        PrimaryFinished(job);
                         check = second.GetAwaiter().GetResult();
                     }
                     catch (OperationCanceledException)
@@ -307,21 +322,25 @@ namespace FrameTwins
                 }
             }
 
-            internal byte[] TryDecode(VideoItem video, string decoder, string cache, CancellationToken cancel)
+            internal byte[] TryDecode(Job job, VideoItem video, string decoder, string cache, CancellationToken cancel)
             {
                 cancel.ThrowIfCancellationRequested();
-                if (probe == null || !Eligible(video) || !AcquireGpu(video, cancel)) return null;
+                if (!job.Hardware || probe == null || !Eligible(video)) return null;
                 try
                 {
-                    cancel.ThrowIfCancellationRequested();
-                    if (failures >= 3) return null;
+                    lock (gate) if (failures >= 3) return null;
                     Timeline reference = TryLegacyReference(video, decoder, cache, cancel);
                     string primary = cuda ? Nvidia : IndependentDevice(decoder, cancel);
-                    if (String.IsNullOrEmpty(primary)) return null;
+                    if (String.IsNullOrEmpty(primary))
+                    {
+                        lock (gate) failures = 3;
+                        return null;
+                    }
                     bool progressive, canSkip;
                     string transfer = Transfer(video, cancel, out progressive, out canSkip);
                     if (transfer == null) return null;
                     int limit = (int)Math.Min(MaxFrames, Math.Ceiling(video.Duration * Rate) + 4);
+                    job.RequireFullCpu = true;
                     byte[] data;
                     if (reference != null)
                     {
@@ -344,9 +363,12 @@ namespace FrameTwins
                         {
                             bool small = pixels <= 2560 * 1080;
                             string key = video.Codec + transfer + (small ? "HD" : "UHD");
-                            if (!timings.TryGetValue(key, out choices))
-                                timings.Add(key, choices = new RouteTimes(small));
-                            single = choices.ChooseSingle(work);
+                            lock (gate)
+                            {
+                                if (!timings.TryGetValue(key, out choices))
+                                    timings.Add(key, choices = new RouteTimes(small));
+                                single = choices.ChooseSingle(work);
+                            }
                         }
                         // Commit to one verifier before launching. A failed check
                         // returns to ReadTimeline for a fresh, full CPU decode.
@@ -358,21 +380,23 @@ namespace FrameTwins
                             {
                                 bool attempted;
                                 data = SingleDevice(video, decoder, limit, primary, transfer, cancel, out attempted);
-                                if (!attempted) return null;
+                                if (!attempted) { job.RequireFullCpu = false; return null; }
                             }
-                            else data = CrossCheck(video, decoder, limit, other, transfer, cancel);
+                            else data = CrossCheck(job, video, decoder, limit, other, transfer, cancel);
                             cancel.ThrowIfCancellationRequested();
+                            // A preceding file may still own the other device.
+                            // Do not train the route estimator on that queue delay.
                             if (data != null && choices != null)
-                                choices.Verified(single, timer.Elapsed.TotalSeconds / work);
+                                lock (gate) choices.Verified(single, timer.Elapsed.TotalSeconds / work, job.WaitedForVerifier);
                         }
                         finally
                         {
                             if (data == null && choices != null && !cancel.IsCancellationRequested)
-                                choices.Rejected(single);
+                                lock (gate) choices.Rejected(single);
                         }
                     }
                     cancel.ThrowIfCancellationRequested();
-                    failures = data == null ? failures + 1 : 0;
+                    lock (gate) if (failures < 3) failures = data == null ? failures + 1 : 0;
                     return data;
                 }
                 catch (Exception ex)
@@ -380,10 +404,9 @@ namespace FrameTwins
                     cancel.ThrowIfCancellationRequested();
                     if (!Recoverable(ex) && !(ex is InvalidDataException) && !(ex is CryptographicException) &&
                         !(ex is InvalidOperationException)) throw;
-                    failures++;
+                    lock (gate) ++failures;
                     return null;
                 }
-                finally { ReleaseGpu(); }
             }
         }
     }

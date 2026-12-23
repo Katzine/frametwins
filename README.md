@@ -6,16 +6,16 @@ Find exact copies, resized or re-encoded videos, and short clips taken from long
 
 Portable Windows app. Scans run locally. [MITNC-1.0](#license).
 
-[Try the interactive example](https://katzine.github.io/frametwins/) · [Read the release notes](https://github.com/Katzine/frametwins/releases/tag/v1.60)
+[Try the interactive example](https://katzine.github.io/frametwins/) · [Read the release notes](https://github.com/Katzine/frametwins/releases/tag/v1.61)
 
 <br clear="right">
 
-## Download v1.60 for Windows x64
+## Download v1.61 for Windows x64
 
 | Portable ZIP | Size | Choose this if… | Checksum |
 | --- | ---: | --- | --- |
-| **[With FFmpeg](https://github.com/Katzine/frametwins/releases/download/v1.60/FrameTwins-1.60-windows-x64-with-FFmpeg.zip)** (recommended) | 23.48 MiB | You want previews, visual matching and clip detection ready to use. | [SHA-256](https://github.com/Katzine/frametwins/releases/download/v1.60/FrameTwins-1.60-windows-x64-with-FFmpeg.zip.sha256) |
-| [Without FFmpeg](https://github.com/Katzine/frametwins/releases/download/v1.60/FrameTwins-1.60-windows-x64.zip) | 543 KiB | You already have FFmpeg and ffprobe, or you only need exact copies and empty folders. | [SHA-256](https://github.com/Katzine/frametwins/releases/download/v1.60/FrameTwins-1.60-windows-x64.zip.sha256) |
+| **[With FFmpeg](https://github.com/Katzine/frametwins/releases/download/v1.61/FrameTwins-1.61-windows-x64-with-FFmpeg.zip)** (recommended) | 23.48 MiB | You want previews, visual matching and clip detection ready to use. | [SHA-256](https://github.com/Katzine/frametwins/releases/download/v1.61/FrameTwins-1.61-windows-x64-with-FFmpeg.zip.sha256) |
+| [Without FFmpeg](https://github.com/Katzine/frametwins/releases/download/v1.61/FrameTwins-1.61-windows-x64.zip) | 543 KiB | You already have FFmpeg and ffprobe, or you only need exact copies and empty folders. | [SHA-256](https://github.com/Katzine/frametwins/releases/download/v1.61/FrameTwins-1.61-windows-x64.zip.sha256) |
 
 ## Getting started
 
@@ -56,17 +56,17 @@ Both ZIPs contain unsigned Windows binaries. Open PowerShell in the download fol
 
 ```powershell
 # With FFmpeg
-Get-FileHash -Algorithm SHA256 -LiteralPath .\FrameTwins-1.60-windows-x64-with-FFmpeg.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\FrameTwins-1.61-windows-x64-with-FFmpeg.zip
 
 # Without FFmpeg
-Get-FileHash -Algorithm SHA256 -LiteralPath .\FrameTwins-1.60-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\FrameTwins-1.61-windows-x64.zip
 ```
 
-The checksum identifies the published archive. You can also inspect the [source for v1.60](https://github.com/Katzine/frametwins/tree/v1.60/Source) and build your own copy.
+The checksum identifies the published archive. You can also inspect the [source for v1.61](https://github.com/Katzine/frametwins/tree/v1.61/Source) and build your own copy.
 
 ## Build from source
 
-The Windows interface, scan coordination and grouping rules use C# and WPF. The Rust matcher uses AVX2 for timeline differences, motion, layout and picture comparisons. Both ZIPs include the Rust matcher and three C helpers for scoring, reading metadata and checking video samples. The larger ZIP includes matching FFmpeg 9.1 libraries. Hardware decoding requires a compatible FFmpeg build and driver. FrameTwins falls back to CPU decoding when needed.
+The Windows interface, scan coordination and grouping rules use C# and WPF. The Rust matcher uses AVX2 for timeline differences, motion, layout and picture comparisons. Both ZIPs include the Rust matcher and three C helpers for scoring, reading metadata and checking video samples. The larger ZIP includes matching FFmpeg 9.1 libraries. With a compatible FFmpeg build and driver, FrameTwins can use hardware decoding for H.264 and HEVC videos up to two hours long. The CPU continues with other files and takes over if a hardware check fails.
 
 From the repository root in PowerShell on Windows x64 with .NET Framework 4.8, run
 
@@ -78,7 +78,7 @@ The script uses the Windows .NET Framework C# compiler and writes `build\FrameTw
 
 - To build the Rust matcher, install the x64 MSVC Rust toolchain with its linker and have `rustc.exe` on PATH, or pass `-RustCompiler` with its full path. The source is in [MatchScores.rs](Source/MatchScores.rs) and [PictureScores.rs](Source/PictureScores.rs).
 - To reuse the release matcher, pass `-VerifiedMatcher` with the path to the extracted `FrameTwins.Match.dll`. The script verifies that DLL and the two Rust source files.
-- [BuildMetadataReader.ps1](Source/BuildMetadataReader.ps1) detects Visual C++ build tools and a Windows SDK for the SIMD helper. The metadata helper also requires FFmpeg development headers under `%ProgramFiles%\FFmpeg\include`. The validator needs matching libavfilter headers and MSVC 14.39 or newer. Keep the resulting `FrameTwins.Validate.exe` with the app built alongside it. If the helpers are unavailable, the app can still use ffprobe and CPU decoding.
+- [BuildMetadataReader.ps1](Source/BuildMetadataReader.ps1) detects Visual C++ build tools and a Windows SDK for the SIMD helper. The metadata helper also requires FFmpeg development headers under `%ProgramFiles%\FFmpeg\include`. The validator needs matching libavfilter headers and MSVC 14.39 or newer. Keep the resulting `FrameTwins.Validate2.exe` with the app built alongside it. If the helpers are unavailable, the app can still use ffprobe and CPU decoding.
 
 Run `.\Tests\MatchStability.ps1` in PowerShell to check overlap detection and sampling with synthetic video data.
 
@@ -97,4 +97,4 @@ If FrameTwins helped you clean up your video library, you can [buy me a coffee o
 
 Copyright © 2026 Katzine. The FrameTwins application, source and project page are available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE.md). It permits commercial use subject to its conditions and excludes Anthropic and the other parties defined in Section 2.
 
-The [ZIP with FFmpeg](https://github.com/Katzine/frametwins/releases/download/v1.60/FrameTwins-1.60-windows-x64-with-FFmpeg.zip) includes [FFmpeg](https://ffmpeg.org/) 9.1 under the [LGPL 2.1 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), plus dav1d and zlib under their own licenses. See `Legal/Notices.txt` for the terms and `Legal/Source.zip` for the matching FFmpeg source and build instructions.
+The [ZIP with FFmpeg](https://github.com/Katzine/frametwins/releases/download/v1.61/FrameTwins-1.61-windows-x64-with-FFmpeg.zip) includes [FFmpeg](https://ffmpeg.org/) 9.1 under the [LGPL 2.1 or later](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), plus dav1d and zlib under their own licenses. See `Legal/Notices.txt` for the terms and `Legal/Source.zip` for the matching FFmpeg source and build instructions.

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace FrameTwins
 {
@@ -39,50 +39,104 @@ namespace FrameTwins
         private sealed partial class TimelineAcceleration
         {
             private readonly object gate = new object();
-            private bool busy;
-            private VideoItem waiting;
-            private int boosted;
-            private readonly Dictionary<VideoItem, int> ranks = new Dictionary<VideoItem, int>();
-            private bool[] admitted;
-            private int first;
+            private int boosted, active, hardware;
+            private Job primary;
+            private bool aborted;
+            private readonly SemaphoreSlim verifierSlot = new SemaphoreSlim(1, 1);
+            private readonly Queue<int> cpu = new Queue<int>(), gpu = new Queue<int>();
+            private readonly Queue<Job> retries = new Queue<Job>();
 
-            // Cache proofs finish out of order even though the work list is
-            // sorted. Preserve that priority until each heavy job is assigned,
-            // including CPU-only jobs which compete for extra threads.
-            internal void Plan(IEnumerable<VideoItem> order)
+            internal sealed class Job
             {
-                foreach (var video in order)
-                    if (HeavyWork(video) > 0 && !ranks.ContainsKey(video)) ranks.Add(video, ranks.Count);
-                admitted = new bool[ranks.Count];
+                internal int Index;
+                internal bool Hardware, Retry, RequireFullCpu, WaitedForVerifier;
             }
 
-            // The first miss gets its turn immediately. A slow cache lookup
-            // must not hold up unrelated decodes or exhaust parallel workers.
-            private void WaitForTurn(VideoItem video, Stopwatch clock, CancellationToken cancel)
+            // The queues contain ranks, NOT output indices. Reserve a free GPU
+            // for the first eligible file even if the head of the CPU queue is
+            // a much longer unsupported video. Workers share all remaining work.
+            internal void Run(IList<VideoItem> videos, int[] order, CancellationToken cancel, Action<Job> process)
             {
-                int rank;
-                if (!ranks.TryGetValue(video, out rank) || admitted[rank]) return;
-                while (first < rank)
+                for (int rank = 0; rank < order.Length; ++rank)
                 {
                     cancel.ThrowIfCancellationRequested();
-                    int left = 200 - (int)clock.ElapsedMilliseconds;
-                    if (left <= 0) break;
-                    Monitor.Wait(gate, Math.Min(50, left));
+                    var video = videos[order[rank]];
+                    (probe != null && Eligible(video) ? gpu : cpu).Enqueue(rank);
                 }
-                cancel.ThrowIfCancellationRequested();
+                // Six normal jobs. An extra slot is available ONLY for the next
+                // primary while the preceding GPU evidence is being checked.
+                int workers = Math.Min(order.Length, TimelineWorkers + (gpu.Count > 1 ? 1 : 0));
+                var options = new ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = workers };
+                Parallel.For(0, workers, options, worker =>
+                {
+                    Job job;
+                    while ((job = Take(order, cancel)) != null)
+                    {
+                        try { process(job); }
+                        catch
+                        {
+                            // Other workers may be in their own dispatch loops.
+                            // Stop new admissions as soon as a fatal error escapes.
+                            lock (gate) aborted = true;
+                            throw;
+                        }
+                        finally
+                        {
+                            lock (gate)
+                            {
+                                --active;
+                                if (job.Hardware)
+                                {
+                                    --hardware;
+                                    if (primary == job) primary = null;
+                                    if (job.Retry)
+                                    {
+                                        // Give up the device before any software
+                                        // retry, even on a failed preflight.
+                                        job.Hardware = job.Retry = false;
+                                        retries.Enqueue(job);
+                                    }
+                                }
+                                Monitor.PulseAll(gate);
+                            }
+                        }
+                    }
+                });
             }
 
-            // Cache hits, errors and cancellations also release their turn.
-            internal void FinishAdmission(VideoItem video)
+            private Job Take(int[] order, CancellationToken cancel)
             {
-                int rank;
-                if (!ranks.TryGetValue(video, out rank)) return;
                 lock (gate)
                 {
-                    if (admitted[rank]) return;
-                    admitted[rank] = true;
-                    if (rank != first) return;
-                    while (first < admitted.Length && admitted[first]) ++first;
+                    while (true)
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        if (aborted || cpu.Count + gpu.Count + retries.Count == 0) return null;
+                        if (gpu.Count != 0 && primary == null && hardware < 2 && failures < 3 &&
+                            (active < TimelineWorkers || (active == TimelineWorkers && hardware == 1)))
+                        {
+                            ++hardware;
+                            ++active;
+                            return primary = new Job { Index = order[gpu.Dequeue()], Hardware = true };
+                        }
+                        if (active < TimelineWorkers)
+                        {
+                            ++active;
+                            if (retries.Count != 0) return retries.Dequeue();
+                            // A busy or disabled GPU never stalls software decoding.
+                            var next = gpu.Count == 0 || (cpu.Count != 0 && cpu.Peek() < gpu.Peek()) ? cpu : gpu;
+                            return new Job { Index = order[next.Dequeue()] };
+                        }
+                        Monitor.Wait(gate, 100);
+                    }
+                }
+            }
+
+            private void PrimaryFinished(Job job)
+            {
+                lock (gate)
+                {
+                    if (primary == job) primary = null;
                     Monitor.PulseAll(gate);
                 }
             }
@@ -106,72 +160,13 @@ namespace FrameTwins
                 return work >= 8 && (rate >= 1920 * 1080 * 90 || work >= 32) ? work : 0;
             }
 
-            // Called only after checking the timeline caches. At most one worker
-            // waits. A more expensive clip can displace it, while all other workers
-            // keep decoding. New arrivals cannot steal a released slot.
-            private bool AcquireGpu(VideoItem video, CancellationToken cancel)
-            {
-                var clock = Stopwatch.StartNew();
-                lock (gate)
-                {
-                    if (admitted != null && first < admitted.Length && HeavyWork(video) == 0) return false;
-                    WaitForTurn(video, clock, cancel);
-                    if (!busy && waiting == null)
-                    {
-                        busy = true;
-                        FinishAdmission(video);
-                        return true;
-                    }
-
-                    double work = HeavyWork(video);
-                    if (work == 0 || (waiting != null && (!busy || work <= HeavyWork(waiting)))) return false;
-
-                    int waitMs = (int)Math.Min(2000, work * 15);
-                    waiting = video;
-                    FinishAdmission(video);
-                    Monitor.PulseAll(gate);
-                    try
-                    {
-                        while (busy && ReferenceEquals(waiting, video))
-                        {
-                            cancel.ThrowIfCancellationRequested();
-                            int remaining = waitMs - (int)clock.ElapsedMilliseconds;
-                            if (remaining <= 0) return false;
-                            Monitor.Wait(gate, Math.Min(100, remaining));
-                        }
-                        if (!ReferenceEquals(waiting, video)) return false;
-                        cancel.ThrowIfCancellationRequested();
-                        busy = true;
-                        return true;
-                    }
-                    finally
-                    {
-                        if (ReferenceEquals(waiting, video)) waiting = null;
-                    }
-                }
-            }
-
-            private void ReleaseGpu()
-            {
-                lock (gate)
-                {
-                    busy = false;
-                    Monitor.PulseAll(gate);
-                }
-            }
-
             private bool TryBoost(VideoItem video, CancellationToken cancel)
             {
-                double work = HeavyWork(video);
-                if (work == 0) return false;
+                if (HeavyWork(video) == 0) return false;
                 lock (gate)
                 {
-                    WaitForTurn(video, Stopwatch.StartNew(), cancel);
-                    FinishAdmission(video);
-                    // Keep a pair available for a larger pending job in case
-                    // it reaches the end of its GPU wait.
-                    int reserved = waiting != null && HeavyWork(waiting) >= work ? 1 : 0;
-                    if (boosted + reserved >= boostLimit) return false;
+                    cancel.ThrowIfCancellationRequested();
+                    if (boosted >= boostLimit) return false;
                     ++boosted;
                     return true;
                 }

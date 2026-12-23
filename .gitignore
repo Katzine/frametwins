@@ -3,6 +3,7 @@
 /FrameTwins.*.dll
 /FrameTwins.Metadata.exe
 /FrameTwins.Validate.exe
+/FrameTwins.Validate2.exe
 .vs/
 *.pdb
 *.obj

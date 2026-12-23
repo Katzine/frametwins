@@ -26,7 +26,7 @@ try {
     $hashInput = [Text.Encoding]::UTF8.GetBytes(($fingerprints -join "`n"))
     $sourceIdentity = [BitConverter]::ToString($sha.ComputeHash($hashInput)).Replace('-','')
 } finally { $sha.Dispose() }
-if ($sourceIdentity -eq 'E6B2B3277D3D3364A41BB344491F23824020860E1C3ECD6BDCD1797DEF8B5B39') { $options += '/define:REUSE_VERIFIED_152_FEATURES' }
+if ($sourceIdentity -eq 'FD95E30466CE2388E56C87BD9701AF17F6CC8573035B30268B40CEF1D519C8E3') { $options += '/define:REUSE_VERIFIED_152_FEATURES' }
 # Keep the CPU probe on baseline x64. Only the three AVX2 functions in
 # MatchScores.rs may use AVX2. No Cargo packages or runtime installs are needed.
 if ($VerifiedMatcher -and $RustCompiler) { throw 'Choose a Rust compiler or a verified matcher.' }
@@ -38,10 +38,10 @@ $stem = Join-Path $output ([guid]::NewGuid().ToString('N'))
 try {
     $native = & (Join-Path $PSScriptRoot 'BuildMetadataReader.ps1') -OutputDirectory $output
     $native | Where-Object { $_ -is [string] } | Write-Output
-    if ($native | Where-Object { $_ -is [IO.FileInfo] -and $_.Name -eq 'FrameTwins.Validate.exe' }) {
+    if ($native | Where-Object { $_ -is [IO.FileInfo] -and $_.Name -eq 'FrameTwins.Validate2.exe' }) {
         $sha = [Security.Cryptography.SHA256]::Create()
         try {
-            $validator = Join-Path $output 'FrameTwins.Validate.exe'
+            $validator = Join-Path $output 'FrameTwins.Validate2.exe'
             [IO.File]::WriteAllBytes("$stem.validate", $sha.ComputeHash([IO.File]::ReadAllBytes($validator)))
         } finally { $sha.Dispose() }
         $options += "/resource:$stem.validate,FrameTwins.Validate.sha256"
